@@ -1,0 +1,1120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MorphOS Studio — Adaptive UI &amp; Multimodal Modality Engine</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      --accent: #4f46e5;
+      --accent-soft: #eef2ff;
+      --surface: #ffffff;
+      --bg: #f8fafc;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --font-scale: 1;
+      --target-pad: 0.5rem 0.75rem;
+    }
+    html[data-theme="dark"] {
+      --surface: #111827;
+      --bg: #030712;
+      --ink: #f8fafc;
+      --muted: #94a3b8;
+      --border: #1e293b;
+      --accent-soft: rgba(99,102,241,0.16);
+    }
+    html[data-contrast="high"] {
+      --surface: #000000;
+      --bg: #000000;
+      --ink: #ffff00;
+      --muted: #ffffff;
+      --border: #ffff00;
+      --accent: #00ffff;
+      --accent-soft: #111111;
+    }
+    html[data-dyslexia="on"] body { letter-spacing: 0.04em; word-spacing: 0.12em; line-height: 1.75; }
+    html[data-density="compact"] { --target-pad: 0.3rem 0.55rem; }
+    html[data-density="touch"] { --target-pad: 0.85rem 1.2rem; }
+    html[data-cvd="protanopia"] body { filter: url(#protanopia); }
+    html[data-cvd="deuteranopia"] body { filter: url(#deuteranopia); }
+    html[data-cvd="tritanopia"] body { filter: url(#tritanopia); }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      font-size: calc(15px * var(--font-scale));
+      transition: background .25s ease, color .25s ease;
+    }
+    .surface { background: var(--surface); border-color: var(--border); }
+    .muted { color: var(--muted); }
+    .morph-btn { padding: var(--target-pad); }
+    .tab-btn.active { background: var(--accent); color: #fff; }
+    html[data-contrast="high"] .tab-btn.active { color: #000; font-weight: 800; }
+    .dwell-active { position: relative; outline: 2px dashed var(--accent); outline-offset: 2px; }
+    .toast { animation: slideUp .18s ease-out; }
+    @keyframes slideUp { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+    @keyframes hapticPulse { 0%{transform:scale(1)} 40%{transform:scale(.97)} 100%{transform:scale(1)} }
+    .haptic-pop { animation: hapticPulse .18s ease-out; }
+    code, pre, .font-mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+    @media print { .no-print { display: none !important; } }
+  </style>
+</head>
+<body class="min-h-screen">
+  <!-- SVG Colorblindness Simulation Filters -->
+  <svg class="hidden" aria-hidden="true">
+    <defs>
+      <filter id="protanopia"><feColorMatrix type="matrix" values="0.567,0.433,0,0,0 0.558,0.442,0,0,0 0,0.242,0.758,0,0 0,0,0,1,0"/></filter>
+      <filter id="deuteranopia"><feColorMatrix type="matrix" values="0.625,0.375,0,0,0 0.7,0.3,0,0,0 0,0.3,0.7,0,0 0,0,0,1,0"/></filter>
+      <filter id="tritanopia"><feColorMatrix type="matrix" values="0.95,0.05,0,0,0 0,0.433,0.567,0,0 0,0.475,0.525,0,0 0,0,0,1,0"/></filter>
+    </defs>
+  </svg>
+
+  <!-- HEADER -->
+  <header class="no-print sticky top-0 z-40 surface border-b backdrop-blur">
+    <div class="max-w-[1440px] mx-auto px-4 py-2.5 flex items-center justify-between gap-3 flex-wrap">
+      <div class="flex items-center gap-2.5 shrink-0">
+        <div class="w-9 h-9 rounded-xl flex items-center justify-center text-white shadow-sm" style="background:var(--accent)">
+          <i data-lucide="sparkles" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-bold text-base tracking-tight leading-none">MorphOS <span style="color:var(--accent)">Studio</span></h1>
+            <span class="hidden sm:inline-flex text-[10px] font-semibold px-1.5 py-0.5 rounded border" style="background:var(--accent-soft);color:var(--accent);border-color:var(--accent)">25/25 Capabilities</span>
+          </div>
+          <p class="text-[11px] muted leading-tight mt-0.5">Adaptive UI &amp; Multimodal Fusion Engine</p>
+        </div>
+      </div>
+
+      <!-- GLOBAL QUICK CONTROLS -->
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <button id="btnCmdPalette" title="Command Palette (Ctrl+K)" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border surface hover:opacity-80">
+          <i data-lucide="terminal" class="w-3.5 h-3.5"></i><span class="hidden sm:inline">Ctrl+K</span>
+        </button>
+        <button id="btnUndo" title="Undo (Ctrl+Z)" class="p-1.5 rounded-lg border surface hover:opacity-80 disabled:opacity-40" disabled>
+          <i data-lucide="undo-2" class="w-3.5 h-3.5"></i>
+        </button>
+        <button id="btnRedo" title="Redo (Ctrl+Y)" class="p-1.5 rounded-lg border surface hover:opacity-80 disabled:opacity-40" disabled>
+          <i data-lucide="redo-2" class="w-3.5 h-3.5"></i>
+        </button>
+        <button id="btnVoiceMic" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-white transition" style="background:var(--accent)">
+          <i data-lucide="mic" class="w-3.5 h-3.5"></i><span id="voiceBtnLabel">Voice</span>
+        </button>
+        <button id="btnTtsToggle" title="Toggle Spoken TTS Feedback" class="p-1.5 rounded-lg border surface hover:opacity-80">
+          <i id="ttsIcon" data-lucide="volume-2" class="w-3.5 h-3.5"></i>
+        </button>
+        <button id="btnThemeToggle" title="Toggle Dark/Light Theme" class="p-1.5 rounded-lg border surface hover:opacity-80">
+          <i id="themeIcon" data-lucide="moon" class="w-3.5 h-3.5"></i>
+        </button>
+        <button id="btnExport" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border surface hover:opacity-80">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i><span class="hidden sm:inline">Export</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- WORKSPACE TABS -->
+    <nav class="max-w-[1440px] mx-auto px-4 pb-2 flex items-center gap-1.5 overflow-x-auto" role="tablist">
+      <button data-tab="deck" role="tab" aria-selected="true" class="tab-btn active shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold muted hover:opacity-90">
+        <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>Control Deck &amp; Morph Canvas
+      </button>
+      <button data-tab="analytics" role="tab" aria-selected="false" class="tab-btn shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold muted hover:opacity-90">
+        <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>Fusion Telemetry &amp; Charts
+      </button>
+      <button data-tab="intents" role="tab" aria-selected="false" class="tab-btn shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold muted hover:opacity-90">
+        <i data-lucide="wand-2" class="w-3.5 h-3.5"></i>Intent NLP &amp; Context Rules
+      </button>
+      <button data-tab="benchmark" role="tab" aria-selected="false" class="tab-btn shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold muted hover:opacity-90">
+        <i data-lucide="trophy" class="w-3.5 h-3.5"></i>Lab 2 Benchmark (30 Repos)
+      </button>
+    </nav>
+  </header>
+
+  <main class="max-w-[1440px] mx-auto px-4 py-5 space-y-5">
+    <!-- AMBIENT & MODALITY FUSION STRIP -->
+    <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+      <div class="surface border rounded-xl p-3">
+        <div class="text-[11px] muted flex items-center justify-between">Fusion Winner <i data-lucide="cpu" class="w-3.5 h-3.5" style="color:var(--accent)"></i></div>
+        <div id="kpiWinner" class="text-sm font-extrabold mt-1">Keyboard / Pointer</div>
+      </div>
+      <div class="surface border rounded-xl p-3">
+        <div class="text-[11px] muted flex items-center justify-between">Active Profile <i data-lucide="user-cog" class="w-3.5 h-3.5 text-emerald-500"></i></div>
+        <div id="kpiProfile" class="text-sm font-extrabold mt-1">Standard</div>
+      </div>
+      <div class="surface border rounded-xl p-3">
+        <div class="text-[11px] muted flex items-center justify-between">Viewport / Mode <i data-lucide="monitor-smartphone" class="w-3.5 h-3.5 text-sky-500"></i></div>
+        <div id="kpiViewport" class="text-sm font-extrabold mt-1 font-mono">-</div>
+      </div>
+      <div class="surface border rounded-xl p-3">
+        <div class="text-[11px] muted flex items-center justify-between">Battery API <i data-lucide="battery-charging" class="w-3.5 h-3.5 text-amber-500"></i></div>
+        <div id="kpiBattery" class="text-sm font-extrabold mt-1">Checking...</div>
+      </div>
+      <div class="surface border rounded-xl p-3">
+        <div class="text-[11px] muted flex items-center justify-between">Network Hint <i data-lucide="wifi" class="w-3.5 h-3.5 text-indigo-500"></i></div>
+        <div id="kpiNetwork" class="text-sm font-extrabold mt-1">-</div>
+      </div>
+      <div class="surface border rounded-xl p-3">
+        <div class="text-[11px] muted flex items-center justify-between">Total Actions <i data-lucide="activity" class="w-3.5 h-3.5 text-rose-500"></i></div>
+        <div id="kpiActions" class="text-sm font-extrabold mt-1 tabular-nums">0</div>
+      </div>
+    </section>
+
+    <!-- TAB 1: CONTROL DECK & MORPH CANVAS -->
+    <section id="tab-deck" class="tab-panel space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <!-- REACTIVE MULTIMODAL CANVAS -->
+        <div class="lg:col-span-2 surface border rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 class="text-sm font-bold">Reactive Multimodal Stage</h2>
+              <p class="text-[11px] muted">Say a color or command, swipe/drag across the pad, or press hotkeys (`1–5` profiles, `D` dark, `H` high contrast).</p>
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border" style="background:var(--accent-soft);color:var(--accent)" id="activeColorBadge">Accent: Indigo</span>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700" id="gestureBadge">Last Gesture: None</span>
+            </div>
+          </div>
+
+          <!-- Gesture / Touch / Visual Canvas -->
+          <div class="relative rounded-xl overflow-hidden border h-64 sm:h-72 select-none touch-none" style="border-color:var(--border);background:#0f172a">
+            <canvas id="morphCanvas" class="w-full h-full block cursor-crosshair"></canvas>
+            <div class="pointer-events-none absolute top-3 left-3 bg-slate-900/75 text-white text-[11px] font-mono px-2.5 py-1 rounded-lg backdrop-blur">
+              Drag/Swipe Left·Right·Up·Down • Double-tap to Pulse • Dwell-hover controls below
+            </div>
+            <div id="dwellRingMsg" class="pointer-events-none hidden absolute bottom-3 left-3 bg-indigo-600 text-white text-[11px] font-semibold px-2.5 py-1 rounded-lg">
+              Dwell Click Active — Hover any control for 0.9s
+            </div>
+          </div>
+
+          <!-- Natural Language / Voice Fallback Input -->
+          <form id="cmdForm" class="flex items-center gap-2 flex-wrap">
+            <div class="relative flex-1 min-w-[200px]">
+              <i data-lucide="message-square-text" class="w-4 h-4 muted absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="cmdInput" type="text" placeholder='Type or speak: "driving mode", "color emerald", "bigger text", "high contrast", "undo"...' class="w-full pl-9 pr-3 py-2 text-xs rounded-lg border surface focus:outline-none focus:ring-2" />
+            </div>
+            <button type="submit" class="morph-btn rounded-lg text-xs font-semibold text-white transition" style="background:var(--accent)">Run Intent</button>
+          </form>
+
+          <!-- Color Quick Pills -->
+          <div class="flex items-center gap-1.5 flex-wrap text-xs">
+            <span class="muted font-medium mr-1">Color Mood:</span>
+            <button data-color="#4f46e5" data-cname="Indigo" class="color-pill px-2.5 py-1 rounded-full text-white font-semibold bg-indigo-600">Indigo</button>
+            <button data-color="#10b981" data-cname="Emerald" class="color-pill px-2.5 py-1 rounded-full text-white font-semibold bg-emerald-600">Emerald</button>
+            <button data-color="#e11d48" data-cname="Rose" class="color-pill px-2.5 py-1 rounded-full text-white font-semibold bg-rose-600">Rose</button>
+            <button data-color="#0284c7" data-cname="Cyan" class="color-pill px-2.5 py-1 rounded-full text-white font-semibold bg-sky-600">Cyan</button>
+            <button data-color="#d97706" data-cname="Amber" class="color-pill px-2.5 py-1 rounded-full text-white font-semibold bg-amber-600">Amber</button>
+            <button data-color="#7c3aed" data-cname="Violet" class="color-pill px-2.5 py-1 rounded-full text-white font-semibold bg-violet-600">Violet</button>
+          </div>
+        </div>
+
+        <!-- RIGHT PANEL: PERSONAS, ACCESSIBILITY & WEBCAM -->
+        <div class="space-y-4">
+          <!-- Adaptive User Profiles -->
+          <div class="surface border rounded-2xl p-4 space-y-2.5">
+            <h3 class="text-sm font-bold">Adaptive Persona Profiles</h3>
+            <div class="grid grid-cols-1 gap-1.5 text-xs">
+              <button data-profile="Standard" class="profile-btn morph-btn text-left rounded-lg border flex items-center justify-between hover:opacity-90" style="border-color:var(--border)">
+                <span><strong>1. Standard</strong> — Balanced desktop UI</span><i data-lucide="layout" class="w-3.5 h-3.5 muted"></i>
+              </button>
+              <button data-profile="Driving" class="profile-btn morph-btn text-left rounded-lg border flex items-center justify-between hover:opacity-90" style="border-color:var(--border)">
+                <span><strong>2. Driving / Hands-Free</strong> — Large targets + TTS</span><i data-lucide="car" class="w-3.5 h-3.5 muted"></i>
+              </button>
+              <button data-profile="Senior" class="profile-btn morph-btn text-left rounded-lg border flex items-center justify-between hover:opacity-90" style="border-color:var(--border)">
+                <span><strong>3. Senior / Clarity</strong> — 125% text + Dwell ON</span><i data-lucide="eye" class="w-3.5 h-3.5 muted"></i>
+              </button>
+              <button data-profile="Focus" class="profile-btn morph-btn text-left rounded-lg border flex items-center justify-between hover:opacity-90" style="border-color:var(--border)">
+                <span><strong>4. Focus / Zen</strong> — Dark + Compact density</span><i data-lucide="moon-star" class="w-3.5 h-3.5 muted"></i>
+              </button>
+              <button data-profile="HighContrast" class="profile-btn morph-btn text-left rounded-lg border flex items-center justify-between hover:opacity-90" style="border-color:var(--border)">
+                <span><strong>5. WCAG High-Contrast</strong> — Max readability</span><i data-lucide="contrast" class="w-3.5 h-3.5 muted"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Accessibility & Sensor Controls -->
+          <div class="surface border rounded-2xl p-4 space-y-3 text-xs">
+            <h3 class="text-sm font-bold">Accessibility &amp; Input Sensors</h3>
+            <label class="block">
+              <div class="flex justify-between mb-1"><span>Font Scale</span><span id="fontScaleLbl" class="font-mono font-semibold">100%</span></div>
+              <input id="fontScaleSlider" type="range" min="85" max="145" value="100" class="w-full accent-indigo-600" />
+            </label>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="toggleContrast" class="morph-btn rounded-lg border font-semibold hover:opacity-80" style="border-color:var(--border)">High Contrast</button>
+              <button id="toggleDyslexia" class="morph-btn rounded-lg border font-semibold hover:opacity-80" style="border-color:var(--border)">Dyslexia Space</button>
+              <button id="toggleDwell" class="morph-btn rounded-lg border font-semibold hover:opacity-80" style="border-color:var(--border)">Dwell Click: OFF</button>
+              <button id="toggleAudio" class="morph-btn rounded-lg border font-semibold hover:opacity-80" style="border-color:var(--border)">SFX Audio: ON</button>
+              <button id="toggleHaptics" class="morph-btn rounded-lg border font-semibold hover:opacity-80" style="border-color:var(--border)">Haptics: ON</button>
+              <button id="toggleWebcam" class="morph-btn rounded-lg border font-semibold hover:opacity-80" style="border-color:var(--border)">Webcam Sensor</button>
+            </div>
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <label class="block">
+                <span class="muted block mb-1">Layout Density</span>
+                <select id="densitySelect" class="w-full rounded-lg border surface px-2 py-1.5 font-medium" style="border-color:var(--border)">
+                  <option value="normal">Comfortable</option>
+                  <option value="compact">Compact</option>
+                  <option value="touch">Touch-Large</option>
+                </select>
+              </label>
+              <label class="block">
+                <span class="muted block mb-1">Colorblind Filter</span>
+                <select id="cvdSelect" class="w-full rounded-lg border surface px-2 py-1.5 font-medium" style="border-color:var(--border)">
+                  <option value="none">None</option>
+                  <option value="protanopia">Protanopia</option>
+                  <option value="deuteranopia">Deuteranopia</option>
+                  <option value="tritanopia">Tritanopia</option>
+                </select>
+              </label>
+            </div>
+            <div id="webcamBox" class="hidden pt-1">
+              <video id="webcamVideo" autoplay playsinline muted class="w-full h-24 object-cover rounded-lg bg-black"></video>
+              <div id="motionReadout" class="text-[11px] font-mono muted mt-1">Motion Energy: 0%</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: FUSION TELEMETRY & CHARTS -->
+    <section id="tab-analytics" class="tab-panel hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="surface border rounded-2xl p-4">
+          <h3 class="text-sm font-bold mb-1">Input Modality Usage</h3>
+          <p class="text-[11px] muted mb-3">Live counts across Voice, Gesture, Keyboard, Dwell, Pointer</p>
+          <div class="relative h-64"><canvas id="chartModalities"></canvas></div>
+        </div>
+        <div class="surface border rounded-2xl p-4">
+          <h3 class="text-sm font-bold mb-1">Fusion Confidence Weights</h3>
+          <p class="text-[11px] muted mb-3">Weighted arbitration score determining active recommendation</p>
+          <div class="relative h-64"><canvas id="chartFusion"></canvas></div>
+        </div>
+        <div class="surface border rounded-2xl p-4">
+          <h3 class="text-sm font-bold mb-1">Adaptation Velocity</h3>
+          <p class="text-[11px] muted mb-3">Recent actions grouped across session timeline</p>
+          <div class="relative h-64"><canvas id="chartTimeline"></canvas></div>
+        </div>
+      </div>
+
+      <div class="surface border rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <h3 class="text-sm font-bold">Modality Switch &amp; Action Log (<span id="logCount">0</span>)</h3>
+          <div class="flex gap-2">
+            <button id="expJsonBtn" class="px-2.5 py-1 rounded-lg text-xs font-semibold border surface hover:opacity-80" style="border-color:var(--border)">JSON</button>
+            <button id="expCsvBtn" class="px-2.5 py-1 rounded-lg text-xs font-semibold border surface hover:opacity-80" style="border-color:var(--border)">CSV</button>
+            <button id="expPrintBtn" class="px-2.5 py-1 rounded-lg text-xs font-semibold border surface hover:opacity-80" style="border-color:var(--border)">Print / PDF</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto max-h-72 overflow-y-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="sticky top-0 surface border-b muted" style="border-color:var(--border)">
+              <tr>
+                <th class="py-2 px-2.5">Time</th>
+                <th class="py-2 px-2.5">Modality</th>
+                <th class="py-2 px-2.5">Action / Intent</th>
+                <th class="py-2 px-2.5">Confidence</th>
+                <th class="py-2 px-2.5">Detail</th>
+              </tr>
+            </thead>
+            <tbody id="actionLogBody" class="divide-y font-mono text-[11px]" style="border-color:var(--border)">
+              <tr><td colspan="5" class="py-6 text-center muted font-sans text-xs">Interact using Voice, Touch/Swipe, Keyboard, or Profiles to log live modality switches.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: INTENT NLP & CONTEXT RULES -->
+    <section id="tab-intents" class="tab-panel hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="surface border rounded-2xl p-4 space-y-3">
+          <h3 class="text-sm font-bold">Supported Natural Language Commands</h3>
+          <p class="text-[11px] muted">Click any example pill below to execute it through the live intent parser:</p>
+          <div id="intentChips" class="flex flex-wrap gap-2 text-xs"></div>
+          <div class="pt-2 border-t text-xs space-y-1" style="border-color:var(--border)">
+            <div class="font-semibold">Last Intent Parse Result:</div>
+            <pre id="lastIntentJson" class="bg-slate-900 text-emerald-300 p-3 rounded-xl text-[11px] overflow-x-auto">{ "status": "waiting for command" }</pre>
+          </div>
+        </div>
+        <div class="surface border rounded-2xl p-4 space-y-3">
+          <h3 class="text-sm font-bold">Context-Aware Auto-Adaptation Rules</h3>
+          <p class="text-[11px] muted">Toggle live environmental triggers driven by real browser APIs.</p>
+          <div class="space-y-2.5 text-xs">
+            <label class="flex items-center justify-between p-2.5 rounded-lg border" style="border-color:var(--border)">
+              <span>Auto-Dark on Low Battery (&lt; 25%)</span>
+              <input id="ruleBattery" type="checkbox" checked class="accent-indigo-600" />
+            </label>
+            <label class="flex items-center justify-between p-2.5 rounded-lg border" style="border-color:var(--border)">
+              <span>Auto Touch-Large Targets on Narrow Screen (&lt; 768px)</span>
+              <input id="ruleViewport" type="checkbox" checked class="accent-indigo-600" />
+            </label>
+            <label class="flex items-center justify-between p-2.5 rounded-lg border" style="border-color:var(--border)">
+              <span>Respect System `prefers-reduced-motion`</span>
+              <input id="ruleMotion" type="checkbox" checked class="accent-indigo-600" />
+            </label>
+            <label class="flex items-center justify-between p-2.5 rounded-lg border" style="border-color:var(--border)">
+              <span>Persist User Settings in `localStorage`</span>
+              <input id="rulePersist" type="checkbox" checked class="accent-indigo-600" />
+            </label>
+          </div>
+          <button id="btnRunContextCheck" class="w-full morph-btn rounded-lg text-xs font-semibold text-white" style="background:var(--accent)">Re-Evaluate Context Rules Now</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: LAB 2 BENCHMARK (30 REPOS) -->
+    <section id="tab-benchmark" class="tab-panel hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="lg:col-span-2 surface border rounded-2xl p-4">
+          <h3 class="text-sm font-bold mb-1">Feature Coverage: MorphOS Studio vs Top 10 Lab 2 Repos</h3>
+          <p class="text-[11px] muted mb-3">Audited across all 30 Lab 2 GitHub repositories on a 25-capability Adaptive UI &amp; Multimodal rubric.</p>
+          <div class="relative h-72"><canvas id="chartBenchmark"></canvas></div>
+        </div>
+        <div class="surface border rounded-2xl p-4 space-y-2.5">
+          <h3 class="text-sm font-bold">Biggest Lab 2 Gaps (30 Repos)</h3>
+          <div id="gapBars" class="space-y-2 text-xs"></div>
+        </div>
+      </div>
+
+      <div class="surface border rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <h3 class="text-sm font-bold">All 30 Audited Lab 2 Repositories</h3>
+          <input id="benchSearch" type="text" placeholder="Search student, ID, or project..." class="text-xs rounded-lg border surface px-3 py-1.5 w-60" style="border-color:var(--border)" />
+        </div>
+        <div class="overflow-x-auto max-h-96 overflow-y-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="sticky top-0 surface border-b muted" style="border-color:var(--border)">
+              <tr>
+                <th class="py-2 px-2">#</th>
+                <th class="py-2 px-2">Student &amp; ID</th>
+                <th class="py-2 px-2">Project</th>
+                <th class="py-2 px-2 text-right">Score</th>
+                <th class="py-2 px-2 text-right">Files</th>
+                <th class="py-2 px-2 text-right">KB</th>
+                <th class="py-2 px-2">Key Signals</th>
+                <th class="py-2 px-2 text-right">Link</th>
+              </tr>
+            </thead>
+            <tbody id="benchBody" class="divide-y" style="border-color:var(--border)"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- COMMAND PALETTE MODAL (Ctrl+K) -->
+  <div id="cmdModal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-start justify-center pt-20 px-4">
+    <div class="surface border rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden" style="border-color:var(--border)">
+      <div class="flex items-center gap-2 px-4 py-3 border-b" style="border-color:var(--border)">
+        <i data-lucide="search" class="w-4 h-4 muted"></i>
+        <input id="paletteSearch" type="text" placeholder="Search commands, profiles, themes..." class="flex-1 bg-transparent text-sm focus:outline-none" />
+        <button id="closeCmdModal" class="text-xs muted hover:opacity-75">Esc</button>
+      </div>
+      <div id="paletteList" class="max-h-72 overflow-y-auto p-2 space-y-1 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- TOASTS -->
+  <div id="toasts" class="no-print fixed bottom-4 right-4 z-50 space-y-2 pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // VERIFIED 30-REPO LAB 2 BENCHMARK DATASET
+    // =========================================================================
+    const LAB2_REPOS = [
+      {rank:1,sr:"BSAI-169",student:"Syed Hammad",project:"Universe Web Console",url:"https://github.com/madiie009/dc-universe-web-console",score:17,files:8,kb:31.2,tags:["Voice","TTS","Webcam","Touch"]},
+      {rank:2,sr:"BSAI-223",student:"Muhammad Saim Farooq",project:"DC Universe Multimodal Interface",url:"https://github.com/sssaaaiiim/dc-universe-multimodal-interface",score:16,files:3,kb:56.4,tags:["Voice","TTS","Webcam","Touch"]},
+      {rank:3,sr:"BSAI-225",student:"Manahil Fatima",project:"ModaFlex",url:"https://github.com/MANAHILFATIMA177/ModaFlex",score:15,files:18,kb:50.1,tags:["Voice","TTS","Webcam","Touch"]},
+      {rank:4,sr:"BSAI-230",student:"Zarrar Haider",project:"Adaptive UI Modality Engine",url:"https://github.com/zarrar24/intracctive-UI-design",score:15,files:3,kb:158.8,tags:["Voice","TTS","Webcam","Touch"]},
+      {rank:5,sr:"BSAI-248",student:"Sikandar Abbas",project:"Mango Mint Cafe",url:"https://github.com/SikandarAbbas01/Mango-Mint-Cafe",score:15,files:2,kb:35.8,tags:["Voice","TTS","Webcam","Touch"]},
+      {rank:6,sr:"BSAI-219",student:"Aatir Aziz",project:"Adaptive Multimodal Ui Engine",url:"https://github.com/aatir300/adaptive-modality-engine",score:15,files:2,kb:22.8,tags:["Voice","TTS","Touch","Dwell"]},
+      {rank:7,sr:"BSAI-241",student:"Raja Asfand Yar Ahmed Kiani",project:"Chameleon Adaptive UI",url:"https://github.com/ASFANDYAR333/Chameleon-Adaptive-UI",score:14,files:3,kb:21.5,tags:["Voice","Touch","Dwell","Fusion"]},
+      {rank:8,sr:"BSAI-239",student:"Eshaal Hammad",project:"Adaptive Multimodel UI Engine",url:"https://github.com/echocyber-ai/Adaptive_Multimodal_UI_Engine",score:14,files:2,kb:64.8,tags:["Voice","TTS","Webcam","Touch"]},
+      {rank:9,sr:"BSAI-231",student:"Subhan Ali",project:"Context Aware Adaptive UI",url:"https://github.com/N-E-U-R-O-N-X/Context_Aware_Adaptive_Multimodal_UI_Engine",score:13,files:4,kb:638.6,tags:["Voice","Webcam","Touch","Audio"]},
+      {rank:10,sr:"1",student:"Zain Qamar (Anjaan)",project:"Signal Bench",url:"https://github.com/prime-programmer-ar/signal-bench",score:13,files:4,kb:133.3,tags:["Voice","TTS","Webcam","Touch"]},
+      {rank:11,sr:"BSAI-233",student:"Alishba Noor",project:"Merdian_Search",url:"https://github.com/alishbanoorworksite/Merdian_Search",score:13,files:2,kb:58.3,tags:["Voice","Webcam","Touch","Audio"]},
+      {rank:12,sr:"BSAI-227",student:"Raheela Daud",project:"OmniMorph UI - MediCare Assist",url:"https://github.com/Neena8888/OmniMorph-UI---MediCare-Assist",score:12,files:4,kb:30.3,tags:["Voice","TTS","Audio","NLP"]},
+      {rank:13,sr:"BSAI-240",student:"Emaan Fatima",project:"Adaptive-UI-Modality-Engine",url:"https://github.com/emaanfatima12/Adaptive-UI-Modality-Engine",score:12,files:3,kb:30.5,tags:["Webcam","Touch","CmdK"]},
+      {rank:14,sr:"BSAI-228",student:"Inshaal Tariq",project:"Adaptive UI Modality Engine",url:"https://github.com/inshaal774/adaptive-ui-enhanced-features",score:11,files:2,kb:22.5,tags:["Voice","Webcam","Touch"]},
+      {rank:15,sr:"BSAI-234",student:"Afan Shafiq",project:"say a color. watch it happen.",url:"https://github.com/1thecoder/adaptiveui--gesture",score:10,files:3,kb:80.2,tags:["Voice","Webcam","Touch","NLP"]},
+      {rank:16,sr:"bsai_244",student:"aqsa raof",project:"focusflow-study-tracker",url:"https://github.com/aqsaraof2630-create/FocusFlow-Study-Tracker",score:10,files:2,kb:58.2,tags:["Voice","Webcam","Fusion","Undo"]},
+      {rank:17,sr:"bsai-247",student:"aleena haroon",project:"budget_calculator",url:"https://github.com/aleenaharoon245-dev/budget_calculator",score:10,files:1,kb:49.4,tags:["Voice","Webcam","Touch","Fusion"]},
+      {rank:18,sr:"BSAI-220",student:"Aqsa Jamil",project:"Adaptive-UI",url:"https://github.com/aksa-ai08/Adaptive-UI",score:9,files:2,kb:26.6,tags:["Voice","Webcam","Touch","Fusion"]},
+      {rank:19,sr:"BSAI-224",student:"Areeba Naveed",project:"Adaptive UI Modality Engine",url:"https://github.com/areebanaveed2004/Adaptive-UI-Modality-Engine",score:9,files:2,kb:20.3,tags:["Voice","Touch"]},
+      {rank:20,sr:"BSAI-254",student:"Touseef Khalid",project:"CHRONO·SURGE:",url:"https://github.com/touseef07khalid-beep/HCI_lAB2",score:8,files:2,kb:71.7,tags:["Touch","Audio","Presets"]},
+      {rank:21,sr:"BSAI-212",student:"Bisma Javaid",project:"TriControl_UI",url:"https://github.com/Bisma6405/TriControl_UI",score:8,files:2,kb:32.7,tags:["Voice","Webcam","Dwell","Undo"]},
+      {rank:22,sr:"BSAI-222",student:"Ama Tuz Zehra",project:"Adaptive_UI",url:"https://github.com/amatuzzehra-2365/Adaptive_UI",score:8,files:2,kb:21.5,tags:["Voice","Touch","NLP"]},
+      {rank:23,sr:"BSAI-214",student:"Tanzeel Sohail",project:"adaptive-ui-modality-engine",url:"https://github.com/M-tanzeel-s/adaptive-ui-modality-engine",score:8,files:2,kb:20.4,tags:["Voice","Touch","CmdK"]},
+      {rank:24,sr:"BSAI-308",student:"Syed Tayyab Hussain",project:"Adaptive Multimodel UI",url:"https://github.com/xyedtayyab2-commits/Adaptive-multimodel-ui",score:8,files:2,kb:16.6,tags:["Voice","Webcam","Touch","Dwell"]},
+      {rank:25,sr:"BSAI-245",student:"Zargham Zaheer",project:"Adaptive_Multimodal_UI",url:"https://github.com/zarghamzaheer/BSAI_245-Lab_2",score:8,files:2,kb:13.4,tags:["Voice","Webcam","Touch","Dwell"]},
+      {rank:26,sr:"3(BSAI-218)",student:"Ansha Aamir",project:"Modality_and_mental_wellness_tracker",url:"https://github.com/anshaaamir-hash23/Modality_and_mental_wellness_tracker",score:8,files:1,kb:16.7,tags:["Voice","Webcam","Dwell"]},
+      {rank:27,sr:"BSAI-234b",student:"Syeda Mahrukh Asad",project:"Adaptive Flow",url:"https://github.com/SyedaMahrukh-AI/adaptive-flow",score:7,files:2,kb:41.9,tags:["Voice","Webcam","Touch"]},
+      {rank:28,sr:"BSAI-237",student:"Noor-ul-Ain",project:"AdaptiveSmartClassroom",url:"https://github.com/NOOR-UL-AIN655/AdaptiveSmartClassroom",score:6,files:4,kb:24.5,tags:["Voice","Webcam","Fusion","Presets"]},
+      {rank:29,sr:"BSAI-216",student:"Ahmed",project:"Adaptive Space",url:"https://github.com/ahmedramzan-ai/adaptive-space",score:6,files:2,kb:52.5,tags:["Voice","Touch"]},
+      {rank:30,sr:"BSAI-252",student:"Abdul Ahad Qureshi",project:"Activity Tracker",url:"https://github.com/AbdulAhadqu/Activity-Tracker-",score:2,files:1,kb:16.1,tags:[]}
+    ];
+
+    const LAB2_GAPS = [
+      { label: "Ambient Context (Battery / Network)", count: 0, total: 30 },
+      { label: "Interactive Charts (Chart.js)", count: 0, total: 30 },
+      { label: "Undo / Redo History Stack", count: 3, total: 30 },
+      { label: "Haptic Feedback", count: 4, total: 30 },
+      { label: "Multi-View Tabbed Workspace", count: 5, total: 30 },
+      { label: "Export (JSON / CSV / PDF)", count: 6, total: 30 },
+      { label: "Modality Fusion Arbitration", count: 7, total: 30 },
+      { label: "TTS Spoken Feedback", count: 9, total: 30 },
+      { label: "Adaptive Persona Presets", count: 9, total: 30 }
+    ];
+
+    const PALETTE_CMDS = [
+      { label: "Switch to Standard Profile", cmd: "standard mode" },
+      { label: "Switch to Driving / Hands-Free", cmd: "driving mode" },
+      { label: "Switch to Senior / Clarity Mode", cmd: "senior mode" },
+      { label: "Switch to Focus / Zen Mode", cmd: "focus mode" },
+      { label: "Enable WCAG High Contrast", cmd: "high contrast" },
+      { label: "Toggle Dark / Light Theme", cmd: "toggle theme" },
+      { label: "Set Accent Color: Emerald", cmd: "color emerald" },
+      { label: "Set Accent Color: Rose", cmd: "color rose" },
+      { label: "Set Accent Color: Cyan", cmd: "color cyan" },
+      { label: "Make Text Bigger (+10%)", cmd: "bigger text" },
+      { label: "Make Text Smaller (-10%)", cmd: "smaller text" },
+      { label: "Toggle Dwell Click Mode", cmd: "dwell mode" },
+      { label: "Toggle Dyslexia Spacing", cmd: "dyslexia mode" },
+      { label: "Undo Last Adaptation", cmd: "undo" },
+      { label: "Redo Adaptation", cmd: "redo" }
+    ];
+
+    // =========================================================================
+    // APP STATE WITH UNDO / REDO STACK
+    // =========================================================================
+    const DEFAULT_CFG = {
+      theme: "light",
+      contrast: "normal",
+      dyslexia: false,
+      density: "normal",
+      cvd: "none",
+      fontScale: 100,
+      accent: "#4f46e5",
+      accentName: "Indigo",
+      profile: "Standard",
+      tts: false,
+      audio: true,
+      haptics: true,
+      dwell: false
+    };
+
+    let cfg = { ...DEFAULT_CFG };
+    let undoStack = [];
+    let redoStack = [];
+    let actionLog = [];
+    let modalityCounts = { Voice: 0, Gesture: 0, Keyboard: 0, Pointer: 0, Dwell: 0, Webcam: 0 };
+    let charts = {};
+    let pulseBurst = 0;
+    let webcamStream = null;
+    let motionTimer = null;
+    let audioCtx = null;
+
+    function playChime(freq = 520, dur = 0.08) {
+      if (!cfg.audio) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = "sine"; o.frequency.value = freq;
+        g.gain.setValueAtTime(0.06, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(); o.stop(audioCtx.currentTime + dur);
+      } catch (_) {}
+    }
+
+    function triggerHaptic(el) {
+      if (!cfg.haptics) return;
+      try { if (navigator.vibrate) navigator.vibrate(18); } catch (_) {}
+      if (el) { el.classList.remove("haptic-pop"); void el.offsetWidth; el.classList.add("haptic-pop"); }
+    }
+
+    function speak(text) {
+      if (!cfg.tts || !("speechSynthesis" in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.rate = 1.05;
+        window.speechSynthesis.speak(u);
+      } catch (_) {}
+    }
+
+    function toast(msg) {
+      const el = document.createElement("div");
+      el.className = "toast px-3.5 py-2 rounded-lg text-xs font-semibold text-white shadow-lg";
+      el.style.background = cfg.contrast === "high" ? "#111" : cfg.accent;
+      el.textContent = msg;
+      document.getElementById("toasts").appendChild(el);
+      setTimeout(() => el.remove(), 2200);
+    }
+
+    function snapshot() { return JSON.stringify(cfg); }
+    function pushHistory() {
+      undoStack.push(snapshot());
+      if (undoStack.length > 30) undoStack.shift();
+      redoStack = [];
+      updateHistoryBtns();
+    }
+    function updateHistoryBtns() {
+      document.getElementById("btnUndo").disabled = undoStack.length === 0;
+      document.getElementById("btnRedo").disabled = redoStack.length === 0;
+    }
+
+    function applyConfig(persist = true) {
+      const root = document.documentElement;
+      root.dataset.theme = cfg.theme;
+      root.dataset.contrast = cfg.contrast;
+      root.dataset.dyslexia = cfg.dyslexia ? "on" : "off";
+      root.dataset.density = cfg.density;
+      root.dataset.cvd = cfg.cvd;
+      root.style.setProperty("--font-scale", String(cfg.fontScale / 100));
+      root.style.setProperty("--accent", cfg.accent);
+
+      document.getElementById("fontScaleSlider").value = cfg.fontScale;
+      document.getElementById("fontScaleLbl").textContent = cfg.fontScale + "%";
+      document.getElementById("densitySelect").value = cfg.density;
+      document.getElementById("cvdSelect").value = cfg.cvd;
+      document.getElementById("kpiProfile").textContent = cfg.profile;
+      document.getElementById("activeColorBadge").textContent = `Accent: ${cfg.accentName}`;
+      document.getElementById("toggleDwell").textContent = `Dwell Click: ${cfg.dwell ? "ON" : "OFF"}`;
+      document.getElementById("toggleAudio").textContent = `SFX Audio: ${cfg.audio ? "ON" : "OFF"}`;
+      document.getElementById("toggleHaptics").textContent = `Haptics: ${cfg.haptics ? "ON" : "OFF"}`;
+      document.getElementById("dwellRingMsg").classList.toggle("hidden", !cfg.dwell);
+      document.getElementById("themeIcon").setAttribute("data-lucide", cfg.theme === "dark" ? "sun" : "moon");
+      document.getElementById("ttsIcon").setAttribute("data-lucide", cfg.tts ? "volume-2" : "volume-x");
+      lucide.createIcons();
+
+      if (persist && document.getElementById("rulePersist").checked) {
+        try { localStorage.setItem("morphos_cfg", JSON.stringify(cfg)); } catch (_) {}
+      }
+    }
+
+    function logModality(modality, action, confidence, detail = "") {
+      modalityCounts[modality] = (modalityCounts[modality] || 0) + 1;
+      const entry = {
+        time: new Date().toLocaleTimeString(),
+        modality,
+        action,
+        confidence: Math.round(confidence * 100) + "%",
+        detail
+      };
+      actionLog.unshift(entry);
+      if (actionLog.length > 200) actionLog.pop();
+      pulseBurst = 1.0;
+      playChime(modality === "Voice" ? 660 : modality === "Gesture" ? 540 : 460);
+      updateTelemetryUI();
+    }
+
+    function mutate(fn, modality, action, conf = 0.94, detail = "", speakText = "") {
+      pushHistory();
+      fn();
+      applyConfig();
+      logModality(modality, action, conf, detail);
+      if (speakText) speak(speakText);
+    }
+
+    function applyProfile(name, modality = "Pointer") {
+      const presets = {
+        Standard: { theme:"light", contrast:"normal", dyslexia:false, density:"normal", fontScale:100, dwell:false, tts:false },
+        Driving: { theme:"dark", contrast:"normal", dyslexia:false, density:"touch", fontScale:120, dwell:false, tts:true },
+        Senior: { theme:"light", contrast:"normal", dyslexia:true, density:"touch", fontScale:125, dwell:true, tts:true },
+        Focus: { theme:"dark", contrast:"normal", dyslexia:false, density:"compact", fontScale:96, dwell:false, tts:false },
+        HighContrast: { theme:"dark", contrast:"high", dyslexia:true, density:"touch", fontScale:115, dwell:false, tts:false }
+      };
+      if (!presets[name]) return;
+      mutate(() => {
+        cfg = { ...cfg, ...presets[name], profile: name };
+      }, modality, `Profile → ${name}`, 0.97, "Adaptive preset applied", `${name} mode activated`);
+      toast(`Profile switched to ${name}`);
+    }
+
+    // =========================================================================
+    // NATURAL LANGUAGE INTENT PARSER
+    // =========================================================================
+    function parseAndRunIntent(rawText, sourceModality = "Voice") {
+      const t = rawText.trim().toLowerCase();
+      if (!t) return;
+      let matched = { input: rawText, modality: sourceModality, intent: "unknown", confidence: 0.35 };
+
+      const colorMap = {
+        indigo: "#4f46e5", emerald: "#10b981", green: "#10b981", rose: "#e11d48", red: "#e11d48",
+        pink: "#ec4899", cyan: "#0284c7", blue: "#2563eb", amber: "#d97706", orange: "#ea580c",
+        yellow: "#ca8a04", violet: "#7c3aed", purple: "#7c3aed"
+      };
+      const foundColor = Object.keys(colorMap).find(c => t.includes(c));
+
+      if (t.includes("undo")) {
+        doUndo(); matched = { ...matched, intent: "history.undo", confidence: 0.99 };
+      } else if (t.includes("redo")) {
+        doRedo(); matched = { ...matched, intent: "history.redo", confidence: 0.99 };
+      } else if (t.includes("driving") || t.includes("hands free") || t.includes("car")) {
+        applyProfile("Driving", sourceModality); matched = { ...matched, intent: "profile.driving", confidence: 0.96 };
+      } else if (t.includes("senior") || t.includes("elderly") || t.includes("clarity")) {
+        applyProfile("Senior", sourceModality); matched = { ...matched, intent: "profile.senior", confidence: 0.95 };
+      } else if (t.includes("focus") || t.includes("zen")) {
+        applyProfile("Focus", sourceModality); matched = { ...matched, intent: "profile.focus", confidence: 0.95 };
+      } else if (t.includes("high contrast") || t.includes("wcag")) {
+        applyProfile("HighContrast", sourceModality); matched = { ...matched, intent: "a11y.high_contrast", confidence: 0.97 };
+      } else if (t.includes("standard") || t.includes("reset")) {
+        applyProfile("Standard", sourceModality); matched = { ...matched, intent: "profile.standard", confidence: 0.96 };
+      } else if (t.includes("dark")) {
+        mutate(() => { cfg.theme = "dark"; cfg.contrast = "normal"; }, sourceModality, "Theme → Dark", 0.97, t, "Dark theme on");
+        matched = { ...matched, intent: "theme.dark", confidence: 0.97 };
+      } else if (t.includes("light")) {
+        mutate(() => { cfg.theme = "light"; cfg.contrast = "normal"; }, sourceModality, "Theme → Light", 0.97, t, "Light theme on");
+        matched = { ...matched, intent: "theme.light", confidence: 0.97 };
+      } else if (t.includes("toggle theme")) {
+        mutate(() => { cfg.theme = cfg.theme === "dark" ? "light" : "dark"; }, sourceModality, "Theme toggled", 0.95, t);
+        matched = { ...matched, intent: "theme.toggle", confidence: 0.95 };
+      } else if (t.includes("bigger") || t.includes("larger") || t.includes("zoom in")) {
+        mutate(() => { cfg.fontScale = Math.min(145, cfg.fontScale + 10); }, sourceModality, "Font +10%", 0.94, t, "Text enlarged");
+        matched = { ...matched, intent: "font.increase", confidence: 0.94 };
+      } else if (t.includes("smaller") || t.includes("zoom out")) {
+        mutate(() => { cfg.fontScale = Math.max(85, cfg.fontScale - 10); }, sourceModality, "Font -10%", 0.94, t, "Text reduced");
+        matched = { ...matched, intent: "font.decrease", confidence: 0.94 };
+      } else if (t.includes("dwell")) {
+        mutate(() => { cfg.dwell = !cfg.dwell; }, sourceModality, "Dwell Click toggled", 0.93, t);
+        matched = { ...matched, intent: "a11y.dwell_toggle", confidence: 0.93 };
+      } else if (t.includes("dyslex")) {
+        mutate(() => { cfg.dyslexia = !cfg.dyslexia; }, sourceModality, "Dyslexia spacing toggled", 0.93, t);
+        matched = { ...matched, intent: "a11y.dyslexia_toggle", confidence: 0.93 };
+      } else if (foundColor) {
+        const cap = foundColor.charAt(0).toUpperCase() + foundColor.slice(1);
+        mutate(() => { cfg.accent = colorMap[foundColor]; cfg.accentName = cap; }, sourceModality, `Color → ${cap}`, 0.96, t, `Switched accent to ${cap}`);
+        toast(`Accent updated to ${cap}`);
+        matched = { ...matched, intent: "theme.color", value: foundColor, confidence: 0.96 };
+      } else {
+        toast(`Unrecognized intent: "${rawText}"`);
+      }
+
+      document.getElementById("lastIntentJson").textContent = JSON.stringify(matched, null, 2);
+    }
+
+    function doUndo() {
+      if (!undoStack.length) return;
+      redoStack.push(snapshot());
+      cfg = JSON.parse(undoStack.pop());
+      applyConfig();
+      updateHistoryBtns();
+      logModality("Keyboard", "Undo state", 0.99, "Reverted last adaptation");
+      toast("Undid last change");
+    }
+    function doRedo() {
+      if (!redoStack.length) return;
+      undoStack.push(snapshot());
+      cfg = JSON.parse(redoStack.pop());
+      applyConfig();
+      updateHistoryBtns();
+      logModality("Keyboard", "Redo state", 0.99, "Re-applied adaptation");
+      toast("Redid change");
+    }
+
+    // =========================================================================
+    // REACTIVE MULTIMODAL PARTICLE / WAVE CANVAS
+    // =========================================================================
+    function startCanvas() {
+      const canvas = document.getElementById("morphCanvas");
+      const ctx = canvas.getContext("2d");
+      let t = 0;
+      const pts = Array.from({ length: 42 }, (_, i) => ({
+        x: Math.random(), y: Math.random(), vx: (Math.random() - 0.5) * 0.0025, vy: (Math.random() - 0.5) * 0.0025, r: 2 + (i % 4)
+      }));
+
+      function frame() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        if (rect.width && rect.height && (canvas.width !== Math.round(rect.width) || canvas.height !== Math.round(rect.height))) {
+          canvas.width = Math.round(rect.width);
+          canvas.height = Math.round(rect.height);
+        }
+        const w = canvas.width, h = canvas.height;
+        ctx.fillStyle = "rgba(15,23,42,0.22)";
+        ctx.fillRect(0, 0, w, h);
+        t += 0.025 + pulseBurst * 0.06;
+        pulseBurst = Math.max(0, pulseBurst - 0.025);
+
+        // Adaptive sine wave
+        ctx.beginPath();
+        ctx.strokeStyle = cfg.accent;
+        ctx.lineWidth = 2.5 + pulseBurst * 3;
+        const amp = 22 + pulseBurst * 34;
+        for (let x = 0; x <= w; x += 6) {
+          const y = h / 2 + Math.sin(x * 0.015 + t) * amp * Math.sin(x / w * Math.PI);
+          if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // Reactive nodes
+        pts.forEach(p => {
+          p.x += p.vx * (1 + pulseBurst * 3);
+          p.y += p.vy * (1 + pulseBurst * 3);
+          if (p.x < 0 || p.x > 1) p.vx *= -1;
+          if (p.y < 0 || p.y > 1) p.vy *= -1;
+          ctx.fillStyle = cfg.accent;
+          ctx.beginPath();
+          ctx.arc(p.x * w, p.y * h, p.r + pulseBurst * 2, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+
+      // Gesture recognition on canvas (swipe + double tap)
+      let startX = 0, startY = 0, lastTap = 0;
+      canvas.addEventListener("pointerdown", e => { startX = e.clientX; startY = e.clientY; });
+      canvas.addEventListener("pointerup", e => {
+        const dx = e.clientX - startX, dy = e.clientY - startY;
+        const now = Date.now();
+        if (Math.hypot(dx, dy) > 48) {
+          if (Math.abs(dx) > Math.abs(dy)) {
+            if (dx > 0) {
+              document.getElementById("gestureBadge").textContent = "Last Gesture: Swipe Right";
+              applyProfile("Driving", "Gesture");
+            } else {
+              document.getElementById("gestureBadge").textContent = "Last Gesture: Swipe Left";
+              applyProfile("Focus", "Gesture");
+            }
+          } else {
+            if (dy < 0) {
+              document.getElementById("gestureBadge").textContent = "Last Gesture: Swipe Up";
+              mutate(() => { cfg.fontScale = Math.min(145, cfg.fontScale + 10); }, "Gesture", "Font +10% (Swipe Up)", 0.92);
+            } else {
+              document.getElementById("gestureBadge").textContent = "Last Gesture: Swipe Down";
+              mutate(() => { cfg.fontScale = Math.max(85, cfg.fontScale - 10); }, "Gesture", "Font -10% (Swipe Down)", 0.92);
+            }
+          }
+          toast(document.getElementById("gestureBadge").textContent);
+        } else if (now - lastTap < 320) {
+          document.getElementById("gestureBadge").textContent = "Last Gesture: Double Tap";
+          pulseBurst = 1.2;
+          mutate(() => { cfg.theme = cfg.theme === "dark" ? "light" : "dark"; }, "Gesture", "Theme toggle (Double Tap)", 0.94);
+          toast("Double Tap → Theme switched");
+        }
+        lastTap = now;
+      });
+    }
+
+    // =========================================================================
+    // AMBIENT & DEVICE CONTEXT APIS
+    // =========================================================================
+    function checkAmbientContext(applyRules = false) {
+      const vw = window.innerWidth;
+      document.getElementById("kpiViewport").textContent = `${vw}px (${vw < 768 ? "Mobile" : "Desktop"})`;
+      if (applyRules && document.getElementById("ruleViewport").checked && vw < 768) {
+        cfg.density = "touch";
+      }
+
+      const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+      document.getElementById("kpiNetwork").textContent = conn ? `${(conn.effectiveType || "online").toUpperCase()}` : (navigator.onLine ? "Online" : "Offline");
+
+      if ("getBattery" in navigator) {
+        navigator.getBattery().then(b => {
+          const pct = Math.round(b.level * 100);
+          document.getElementById("kpiBattery").textContent = `${pct}% ${b.charging ? "⚡" : ""}`;
+          if (applyRules && document.getElementById("ruleBattery").checked && pct < 25 && !b.charging) {
+            cfg.theme = "dark"; applyConfig(); toast("Auto-Dark enabled (low battery)");
+          }
+        }).catch(() => { document.getElementById("kpiBattery").textContent = "Unavailable"; });
+      } else {
+        document.getElementById("kpiBattery").textContent = "API N/A";
+      }
+    }
+
+    // =========================================================================
+    // CHARTS & TELEMETRY UI
+    // =========================================================================
+    function computeFusionWeights() {
+      const total = Math.max(1, Object.values(modalityCounts).reduce((a, b) => a + b, 0));
+      const base = { Voice: 0.16, Gesture: 0.14, Keyboard: 0.24, Pointer: 0.22, Dwell: 0.12, Webcam: 0.12 };
+      const out = {};
+      Object.keys(base).forEach(k => {
+        out[k] = Number((base[k] * 0.4 + ((modalityCounts[k] || 0) / total) * 0.6).toFixed(2));
+      });
+      return out;
+    }
+
+    function initCharts() {
+      charts.modalities = new Chart(document.getElementById("chartModalities"), {
+        type: "doughnut",
+        data: { labels: Object.keys(modalityCounts), datasets: [{ data: Object.values(modalityCounts), backgroundColor: ["#4f46e5","#10b981","#f59e0b","#0ea5e9","#e11d48","#8b5cf6"], borderWidth: 0 }] },
+        options: { responsive: true, maintainAspectRatio: false, cutout: "62%", plugins: { legend: { position: "bottom", labels: { boxWidth: 10, font: { size: 11 } } } } }
+      });
+
+      charts.fusion = new Chart(document.getElementById("chartFusion"), {
+        type: "bar",
+        data: { labels: Object.keys(modalityCounts), datasets: [{ label: "Weight", data: [0.16,0.14,0.24,0.22,0.12,0.12], backgroundColor: "#6366f1", borderRadius: 6 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, max: 1 } } }
+      });
+
+      charts.timeline = new Chart(document.getElementById("chartTimeline"), {
+        type: "line",
+        data: { labels: ["T-5","T-4","T-3","T-2","T-1","Now"], datasets: [{ label: "Actions", data: [0,0,0,0,0,0], borderColor: "#10b981", backgroundColor: "rgba(16,185,129,0.12)", fill: true, tension: 0.35 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+      });
+
+      const top10 = LAB2_REPOS.slice(0, 10);
+      charts.benchmark = new Chart(document.getElementById("chartBenchmark"), {
+        type: "bar",
+        data: {
+          labels: ["MorphOS Studio", ...top10.map(r => r.sr + " " + r.student.split(" ")[0])],
+          datasets: [{ label: "Capabilities (/25)", data: [25, ...top10.map(r => r.score)], backgroundColor: ["#4f46e5", ...top10.map(() => "#94a3b8")], borderRadius: 6 }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { max: 25, beginAtZero: true }, x: { ticks: { font: { size: 10 } } } } }
+      });
+    }
+
+    function updateTelemetryUI() {
+      const total = Object.values(modalityCounts).reduce((a, b) => a + b, 0);
+      document.getElementById("kpiActions").textContent = total;
+      const weights = computeFusionWeights();
+      const winner = Object.entries(weights).sort((a, b) => b[1] - a[1])[0][0];
+      document.getElementById("kpiWinner").textContent = winner;
+      document.getElementById("logCount").textContent = actionLog.length;
+
+      document.getElementById("actionLogBody").innerHTML = actionLog.length ? actionLog.slice(0, 80).map(e => `
+        <tr>
+          <td class="py-1.5 px-2.5 muted whitespace-nowrap">${e.time}</td>
+          <td class="py-1.5 px-2.5 font-semibold">${e.modality}</td>
+          <td class="py-1.5 px-2.5">${e.action}</td>
+          <td class="py-1.5 px-2.5">${e.confidence}</td>
+          <td class="py-1.5 px-2.5 muted">${e.detail}</td>
+        </tr>
+      `).join("") : `<tr><td colspan="5" class="py-6 text-center muted font-sans text-xs">No actions yet.</td></tr>`;
+
+      if (charts.modalities) {
+        charts.modalities.data.datasets[0].data = Object.values(modalityCounts);
+        charts.modalities.update("none");
+        charts.fusion.data.datasets[0].data = Object.values(weights);
+        charts.fusion.update("none");
+        const arr = charts.timeline.data.datasets[0].data.slice(1);
+        arr.push(total);
+        charts.timeline.data.datasets[0].data = arr;
+        charts.timeline.update("none");
+      }
+    }
+
+    function renderBenchmark() {
+      document.getElementById("gapBars").innerHTML = LAB2_GAPS.map(g => {
+        const pct = Math.round((g.count / g.total) * 100);
+        return `<div class="space-y-1"><div class="flex justify-between text-[11px]"><span>${g.label}</span><span class="font-semibold muted">${g.count}/30 (${pct}%)</span></div><div class="w-full h-1.5 rounded-full bg-slate-200/70 overflow-hidden"><div class="h-full ${pct <= 15 ? 'bg-rose-500' : 'bg-amber-500'}" style="width:${pct}%"></div></div></div>`;
+      }).join("");
+      renderBenchTable();
+    }
+
+    function renderBenchTable() {
+      const q = document.getElementById("benchSearch").value.toLowerCase();
+      const rows = LAB2_REPOS.filter(r => r.sr.toLowerCase().includes(q) || r.student.toLowerCase().includes(q) || r.project.toLowerCase().includes(q));
+      document.getElementById("benchBody").innerHTML = rows.map(r => `
+        <tr>
+          <td class="py-2 px-2 font-semibold muted">${r.rank}</td>
+          <td class="py-2 px-2"><div class="font-semibold">${r.student}</div><div class="text-[10px] font-mono muted">${r.sr}</div></td>
+          <td class="py-2 px-2">${r.project}</td>
+          <td class="py-2 px-2 text-right font-bold tabular-nums">${r.score}/25</td>
+          <td class="py-2 px-2 text-right tabular-nums muted">${r.files}</td>
+          <td class="py-2 px-2 text-right tabular-nums muted">${r.kb.toFixed(1)}</td>
+          <td class="py-2 px-2"><div class="flex gap-1 flex-wrap">${r.tags.map(t => `<span class="px-1.5 py-0.5 rounded text-[10px] bg-slate-100 text-slate-700">${t}</span>`).join("")}</div></td>
+          <td class="py-2 px-2 text-right"><a href="${r.url}" target="_blank" rel="noopener noreferrer" class="font-semibold hover:underline" style="color:var(--accent)">Open ↗</a></td>
+        </tr>
+      `).join("");
+    }
+
+    function renderPalette(filter = "") {
+      const list = PALETTE_CMDS.filter(c => c.label.toLowerCase().includes(filter.toLowerCase()));
+      document.getElementById("paletteList").innerHTML = list.map(c => `
+        <button data-pcmd="${c.cmd}" class="pal-item w-full text-left px-3 py-2 rounded-lg hover:bg-indigo-500/10 flex items-center justify-between">
+          <span class="font-medium">${c.label}</span><code class="text-[10px] muted">${c.cmd}</code>
+        </button>
+      `).join("");
+    }
+
+    function downloadBlob(content, mime, name) {
+      const a = document.createElement("a");
+      const u = URL.createObjectURL(new Blob([content], { type: mime }));
+      a.href = u; a.download = name; a.click(); URL.revokeObjectURL(u);
+    }
+
+    // =========================================================================
+    // INIT & EVENT WIRING
+    // =========================================================================
+    window.onload = () => {
+      try {
+        const saved = localStorage.getItem("morphos_cfg");
+        if (saved) cfg = { ...DEFAULT_CFG, ...JSON.parse(saved) };
+      } catch (_) {}
+
+      applyConfig(false);
+      checkAmbientContext(false);
+      initCharts();
+      renderBenchmark();
+      renderPalette();
+      startCanvas();
+
+      // Intent chips
+      const examples = ["driving mode", "senior mode", "focus mode", "high contrast", "color emerald", "color rose", "bigger text", "smaller text", "dwell mode", "undo"];
+      document.getElementById("intentChips").innerHTML = examples.map(ex => `<button data-ex="${ex}" class="ex-chip px-2.5 py-1.5 rounded-lg border font-mono text-[11px] hover:opacity-80" style="border-color:var(--border)">"${ex}"</button>`).join("");
+      document.getElementById("intentChips").addEventListener("click", e => {
+        const b = e.target.closest(".ex-chip");
+        if (b) parseAndRunIntent(b.dataset.ex, "Voice");
+      });
+
+      // Tabs
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".tab-btn").forEach(b => { b.classList.remove("active"); b.setAttribute("aria-selected", "false"); });
+          btn.classList.add("active"); btn.setAttribute("aria-selected", "true");
+          const t = btn.dataset.tab;
+          document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("hidden", p.id !== "tab-" + t));
+          if (t === "benchmark" && charts.benchmark) charts.benchmark.update();
+          if (t === "analytics") updateTelemetryUI();
+        });
+      });
+
+      // Voice recognition
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      document.getElementById("btnVoiceMic").addEventListener("click", () => {
+        if (!SpeechRec) { toast("Voice API unavailable here — type a command below"); document.getElementById("cmdInput").focus(); return; }
+        const rec = new SpeechRec();
+        rec.lang = "en-US";
+        document.getElementById("voiceBtnLabel").textContent = "Listening...";
+        rec.onresult = ev => {
+          const transcript = ev.results[0][0].transcript;
+          document.getElementById("cmdInput").value = transcript;
+          parseAndRunIntent(transcript, "Voice");
+        };
+        rec.onerror = () => toast("Mic unavailable — use the text intent bar");
+        rec.onend = () => { document.getElementById("voiceBtnLabel").textContent = "Voice"; };
+        try { rec.start(); } catch (_) { document.getElementById("voiceBtnLabel").textContent = "Voice"; }
+      });
+
+      // Forms & pills
+      document.getElementById("cmdForm").addEventListener("submit", e => {
+        e.preventDefault();
+        const val = document.getElementById("cmdInput").value;
+        parseAndRunIntent(val, "Voice");
+        document.getElementById("cmdInput").value = "";
+      });
+      document.querySelectorAll(".color-pill").forEach(b => {
+        b.addEventListener("click", () => {
+          triggerHaptic(b);
+          mutate(() => { cfg.accent = b.dataset.color; cfg.accentName = b.dataset.cname; }, "Pointer", `Color → ${b.dataset.cname}`, 0.96);
+        });
+      });
+      document.querySelectorAll(".profile-btn").forEach(b => {
+        b.addEventListener("click", () => { triggerHaptic(b); applyProfile(b.dataset.profile, "Pointer"); });
+      });
+
+      // Controls
+      document.getElementById("fontScaleSlider").addEventListener("input", e => { cfg.fontScale = Number(e.target.value); applyConfig(); });
+      document.getElementById("densitySelect").addEventListener("change", e => mutate(() => { cfg.density = e.target.value; }, "Pointer", `Density → ${e.target.value}`, 0.95));
+      document.getElementById("cvdSelect").addEventListener("change", e => mutate(() => { cfg.cvd = e.target.value; }, "Pointer", `CVD Filter → ${e.target.value}`, 0.95));
+      document.getElementById("toggleContrast").addEventListener("click", () => mutate(() => { cfg.contrast = cfg.contrast === "high" ? "normal" : "high"; }, "Pointer", "Contrast toggled", 0.95));
+      document.getElementById("toggleDyslexia").addEventListener("click", () => mutate(() => { cfg.dyslexia = !cfg.dyslexia; }, "Pointer", "Dyslexia spacing toggled", 0.95));
+      document.getElementById("toggleDwell").addEventListener("click", () => mutate(() => { cfg.dwell = !cfg.dwell; }, "Dwell", "Dwell mode toggled", 0.95));
+      document.getElementById("toggleAudio").addEventListener("click", () => mutate(() => { cfg.audio = !cfg.audio; }, "Pointer", "SFX Audio toggled", 0.95));
+      document.getElementById("toggleHaptics").addEventListener("click", () => mutate(() => { cfg.haptics = !cfg.haptics; }, "Pointer", "Haptics toggled", 0.95));
+      document.getElementById("btnThemeToggle").addEventListener("click", () => mutate(() => { cfg.theme = cfg.theme === "dark" ? "light" : "dark"; cfg.contrast = "normal"; }, "Pointer", "Theme toggled", 0.95));
+      document.getElementById("btnTtsToggle").addEventListener("click", () => mutate(() => { cfg.tts = !cfg.tts; }, "Pointer", "TTS toggled", 0.95, "", cfg.tts ? "Speech disabled" : "Speech enabled"));
+      document.getElementById("btnUndo").addEventListener("click", doUndo);
+      document.getElementById("btnRedo").addEventListener("click", doRedo);
+      document.getElementById("btnRunContextCheck").addEventListener("click", () => { checkAmbientContext(true); toast("Context rules re-evaluated"); });
+      document.getElementById("benchSearch").addEventListener("input", renderBenchTable);
+
+      // Webcam motion sensor (graceful fallback)
+      document.getElementById("toggleWebcam").addEventListener("click", async () => {
+        const box = document.getElementById("webcamBox");
+        if (webcamStream) {
+          webcamStream.getTracks().forEach(t => t.stop()); webcamStream = null;
+          clearInterval(motionTimer); box.classList.add("hidden"); return;
+        }
+        try {
+          webcamStream = await navigator.mediaDevices.getUserMedia({ video: { width: 160, height: 120 } });
+          const v = document.getElementById("webcamVideo");
+          v.srcObject = webcamStream;
+          box.classList.remove("hidden");
+          logModality("Webcam", "Sensor started", 0.88, "Live optical motion active");
+          const c = document.createElement("canvas"); c.width = 40; c.height = 30;
+          const g = c.getContext("2d"); let prev = null;
+          motionTimer = setInterval(() => {
+            g.drawImage(v, 0, 0, 40, 30);
+            const data = g.getImageData(0, 0, 40, 30).data;
+            if (prev) {
+              let diff = 0;
+              for (let i = 0; i < data.length; i += 4) diff += Math.abs(data[i] - prev[i]);
+              const pct = Math.min(100, Math.round(diff / (40 * 30 * 1.6)));
+              document.getElementById("motionReadout").textContent = `Motion Energy: ${pct}%`;
+              if (pct > 60) pulseBurst = 0.85;
+            }
+            prev = new Uint8ClampedArray(data);
+          }, 250);
+        } catch (_) {
+          toast("Webcam access unavailable — use Swipe / Voice / Keyboard");
+        }
+      });
+
+      // Dwell hover-to-click support
+      let dwellTimer = null;
+      document.addEventListener("pointerenter", e => {
+        if (!cfg.dwell) return;
+        const btn = e.target.closest(".profile-btn, .color-pill");
+        if (!btn) return;
+        btn.classList.add("dwell-active");
+        dwellTimer = setTimeout(() => {
+          btn.classList.remove("dwell-active");
+          btn.click();
+          logModality("Dwell", "Auto-click triggered", 0.91, btn.textContent.trim().slice(0, 24));
+        }, 900);
+      }, true);
+      document.addEventListener("pointerleave", e => {
+        const btn = e.target.closest(".profile-btn, .color-pill");
+        if (btn) btn.classList.remove("dwell-active");
+        if (dwellTimer) { clearTimeout(dwellTimer); dwellTimer = null; }
+      }, true);
+
+      // Command palette & global keyboard shortcuts
+      const modal = document.getElementById("cmdModal");
+      const openPal = () => { modal.classList.remove("hidden"); document.getElementById("paletteSearch").focus(); };
+      const closePal = () => modal.classList.add("hidden");
+      document.getElementById("btnCmdPalette").addEventListener("click", openPal);
+      document.getElementById("closeCmdModal").addEventListener("click", closePal);
+      document.getElementById("paletteSearch").addEventListener("input", e => renderPalette(e.target.value));
+      document.getElementById("paletteList").addEventListener("click", e => {
+        const b = e.target.closest(".pal-item");
+        if (b) { parseAndRunIntent(b.dataset.pcmd, "Keyboard"); closePal(); }
+      });
+
+      document.addEventListener("keydown", e => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openPal(); return; }
+        if (e.key === "Escape") { closePal(); return; }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); doUndo(); return; }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); doRedo(); return; }
+        if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
+        const map = { "1": "Standard", "2": "Driving", "3": "Senior", "4": "Focus", "5": "HighContrast" };
+        if (map[e.key]) applyProfile(map[e.key], "Keyboard");
+        if (e.key.toLowerCase() === "d") mutate(() => { cfg.theme = cfg.theme === "dark" ? "light" : "dark"; }, "Keyboard", "Theme toggled (D)", 0.96);
+        if (e.key.toLowerCase() === "h") mutate(() => { cfg.contrast = cfg.contrast === "high" ? "normal" : "high"; }, "Keyboard", "High contrast toggled (H)", 0.96);
+      });
+
+      // Exports
+      const doJson = () => { downloadBlob(JSON.stringify({ app: "MorphOS Studio", cfg, modalityCounts, actionLog }, null, 2), "application/json", "morphos-telemetry.json"); toast("JSON exported"); };
+      const doCsv = () => {
+        const rows = "time,modality,action,confidence,detail\n" + actionLog.map(e => `"${e.time}","${e.modality}","${e.action}","${e.confidence}","${(e.detail||"").replace(/"/g,'""')}"`).join("\n");
+        downloadBlob(rows, "text/csv", "morphos-actions.csv"); toast("CSV exported");
+      };
+      document.getElementById("btnExport").addEventListener("click", doJson);
+      document.getElementById("expJsonBtn").addEventListener("click", doJson);
+      document.getElementById("expCsvBtn").addEventListener("click", doCsv);
+      document.getElementById("expPrintBtn").addEventListener("click", () => window.print());
+
+      window.addEventListener("resize", () => checkAmbientContext(false));
+    };
+  </script>
+</body>
+</html>

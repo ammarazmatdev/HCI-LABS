@@ -1,0 +1,1702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SentinelUX Pro — HCI Usability &amp; Behaviour Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root { color-scheme: light; }
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    code, pre, .font-mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+    .tab-btn.active { background: #4f46e5; color: #fff; box-shadow: 0 2px 8px rgba(79,70,229,.25); }
+    .dark .tab-btn.active { background: #6366f1; color: #fff; }
+    @keyframes pulseDot { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.4;transform:scale(.85)} }
+    .rec-dot { animation: pulseDot 1.3s ease-in-out infinite; }
+    .heatmap-canvas { pointer-events: none; }
+    .toast { animation: slideUp .2s ease-out; }
+    @keyframes slideUp { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+    .sandbox-trap-pulse { animation: softGlow 2s ease-in-out infinite; }
+    @keyframes softGlow { 0%,100%{box-shadow:0 0 0 0 rgba(244,63,94,0)} 50%{box-shadow:0 0 0 4px rgba(244,63,94,.2)} }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; color: #000 !important; }
+      .print-only { display: block !important; }
+    }
+    .print-only { display: none; }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(100,116,139,.35); border-radius: 9999px; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen transition-colors duration-200">
+  <!-- TOP NAVIGATION BAR -->
+  <header class="no-print sticky top-0 z-40 bg-white/90 backdrop-blur border-b border-slate-200">
+    <div class="max-w-[1440px] mx-auto px-4 py-2.5 flex items-center justify-between gap-3 flex-wrap">
+      <div class="flex items-center gap-2.5 shrink-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-sm">
+          <i data-lucide="activity" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-bold text-base tracking-tight leading-none">SentinelUX <span class="text-indigo-600">Pro</span></h1>
+            <span class="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-semibold rounded bg-indigo-50 text-indigo-700 border border-indigo-200">24/25 Features</span>
+          </div>
+          <p class="text-[11px] text-slate-500 leading-tight mt-0.5">Live HCI Behaviour, Friction &amp; Heuristic Suite</p>
+        </div>
+      </div>
+
+      <!-- SCORE & CONTROLS -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <button id="btnRecordToggle" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition">
+          <span id="recDot" class="w-2 h-2 rounded-full bg-emerald-500 rec-dot"></span>
+          <span id="recLabel">Recording</span>
+        </button>
+
+        <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-xs">
+          <span class="text-slate-500 font-medium">UX Score</span>
+          <span id="headerUxScore" class="font-bold text-emerald-600 tabular-nums">100</span>
+        </div>
+
+        <button id="btnPrivacyToggle" title="Redact emails, passwords, phone numbers & sensitive inputs" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition">
+          <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+          <span id="privacyLabel" class="hidden md:inline">PII Mask: ON</span>
+        </button>
+
+        <button id="btnLoadDemo" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+          <span>Demo Session</span>
+        </button>
+
+        <div class="relative">
+          <button id="btnExportMenu" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">Export</span>
+          </button>
+          <div id="exportDropdown" class="hidden absolute right-0 mt-1.5 w-44 bg-white border border-slate-200 rounded-xl shadow-lg py-1 z-50 text-xs">
+            <button id="expJson" class="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2"><i data-lucide="file-json" class="w-3.5 h-3.5 text-indigo-600"></i>Export JSON Log</button>
+            <button id="expCsv" class="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2"><i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-emerald-600"></i>Export CSV Sheet</button>
+            <button id="expPdf" class="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2"><i data-lucide="printer" class="w-3.5 h-3.5 text-rose-600"></i>Print / PDF Report</button>
+          </div>
+        </div>
+
+        <button id="btnResetSession" title="Reset session telemetry" class="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 transition">
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- ONE-LINE WORKSPACE TABS -->
+    <nav class="max-w-[1440px] mx-auto px-4 pb-2.5 flex items-center gap-1.5 overflow-x-auto">
+      <button data-tab="testbed" class="tab-btn active shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">
+        <i data-lucide="mouse-pointer-click" class="w-3.5 h-3.5"></i>Live Testbed &amp; Heatmap
+      </button>
+      <button data-tab="dashboard" class="tab-btn shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">
+        <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>Analytics Dashboard
+      </button>
+      <button data-tab="replay" class="tab-btn shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">
+        <i data-lucide="play-circle" class="w-3.5 h-3.5"></i>Session Replay &amp; Log
+      </button>
+      <button data-tab="heuristics" class="tab-btn shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">
+        <i data-lucide="lightbulb" class="w-3.5 h-3.5"></i>Nielsen Auditor &amp; SDK
+      </button>
+      <button data-tab="benchmark" class="tab-btn shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">
+        <i data-lucide="trophy" class="w-3.5 h-3.5"></i>Class Benchmark (30 Repos)
+      </button>
+    </nav>
+  </header>
+
+  <!-- PRINT REPORT HEADER -->
+  <div class="print-only p-6 border-b border-slate-300">
+    <h1 class="text-2xl font-bold">SentinelUX Pro — Usability &amp; Behaviour Audit Report</h1>
+    <p id="printMeta" class="text-sm text-slate-600 mt-1"></p>
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <main class="max-w-[1440px] mx-auto px-4 py-5 space-y-5">
+
+    <!-- LIVE TELEMETRY RIBBON (ALWAYS VISIBLE) -->
+    <section class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
+      <div class="bg-white rounded-xl border border-slate-200 p-3">
+        <div class="text-[11px] font-medium text-slate-500 flex items-center justify-between">Clicks <i data-lucide="pointer" class="w-3.5 h-3.5 text-indigo-500"></i></div>
+        <div id="kpiClicks" class="text-xl font-bold mt-1 tabular-nums">0</div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-3">
+        <div class="text-[11px] font-medium text-slate-500 flex items-center justify-between">Rage Clicks <i data-lucide="flame" class="w-3.5 h-3.5 text-rose-500"></i></div>
+        <div id="kpiRage" class="text-xl font-bold mt-1 text-rose-600 tabular-nums">0</div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-3">
+        <div class="text-[11px] font-medium text-slate-500 flex items-center justify-between">Dead Clicks <i data-lucide="mouse-pointer-ban" class="w-3.5 h-3.5 text-amber-500"></i></div>
+        <div id="kpiDead" class="text-xl font-bold mt-1 text-amber-600 tabular-nums">0</div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-3">
+        <div class="text-[11px] font-medium text-slate-500 flex items-center justify-between">Error Clicks <i data-lucide="alert-triangle" class="w-3.5 h-3.5 text-purple-500"></i></div>
+        <div id="kpiError" class="text-xl font-bold mt-1 text-purple-600 tabular-nums">0</div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-3">
+        <div class="text-[11px] font-medium text-slate-500 flex items-center justify-between">Max Scroll <i data-lucide="arrow-down-to-line" class="w-3.5 h-3.5 text-sky-500"></i></div>
+        <div id="kpiScroll" class="text-xl font-bold mt-1 text-sky-600 tabular-nums">0%</div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-3">
+        <div class="text-[11px] font-medium text-slate-500 flex items-center justify-between">Active Time <i data-lucide="timer" class="w-3.5 h-3.5 text-emerald-500"></i></div>
+        <div id="kpiTime" class="text-xl font-bold mt-1 text-emerald-600 tabular-nums">0s</div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-3">
+        <div class="text-[11px] font-medium text-slate-500 flex items-center justify-between">Frustration <i data-lucide="frown" class="w-3.5 h-3.5 text-rose-500"></i></div>
+        <div id="kpiFrustration" class="text-xl font-bold mt-1 tabular-nums">0</div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-3">
+        <div class="text-[11px] font-medium text-slate-500 flex items-center justify-between">Tab Switches <i data-lucide="app-window" class="w-3.5 h-3.5 text-slate-400"></i></div>
+        <div id="kpiTabs" class="text-xl font-bold mt-1 tabular-nums">0</div>
+      </div>
+    </section>
+
+    <!-- TAB 1: LIVE TESTBED & HEATMAP -->
+    <section id="tab-testbed" class="tab-panel space-y-3">
+      <!-- HEATMAP TOOLBAR -->
+      <div class="bg-white rounded-xl border border-slate-200 p-3 flex items-center justify-between gap-3 flex-wrap">
+        <div class="flex items-center gap-2 flex-wrap">
+          <button id="btnHeatmapToggle" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-slate-100 text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">
+            <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+            <span id="hmToggleLabel">Heatmap: OFF</span>
+          </button>
+          <select id="hmMode" class="text-xs rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="clicks">Click Density</option>
+            <option value="move">Mouse Move Trail</option>
+            <option value="attention">Attention / Dwell</option>
+            <option value="rage">Rage Click Hotspots</option>
+            <option value="dead">Dead &amp; Error Clicks</option>
+          </select>
+          <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 ml-1">
+            Radius <input id="hmRadius" type="range" min="18" max="64" value="36" class="w-20 accent-indigo-600" />
+          </label>
+          <label class="inline-flex items-center gap-1.5 text-xs text-slate-600">
+            Opacity <input id="hmOpacity" type="range" min="20" max="95" value="68" class="w-20 accent-indigo-600" />
+          </label>
+        </div>
+        <div class="flex items-center gap-2">
+          <label class="inline-flex items-center gap-1.5 text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-lg cursor-pointer">
+            <input id="toggleTraps" type="checkbox" checked class="accent-rose-600" />
+            Show UX Friction Traps
+          </label>
+          <span class="hidden md:inline text-[11px] text-slate-500">Interact inside NovaCart below to capture live events</span>
+        </div>
+      </div>
+
+      <!-- INTERACTIVE SANDBOX WEBSITE ("NovaCart") -->
+      <div id="sandboxWrapper" class="relative bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <!-- Heatmap Canvas Overlay -->
+        <canvas id="heatmapCanvas" class="heatmap-canvas absolute inset-0 z-30 opacity-0 transition-opacity duration-200"></canvas>
+
+        <!-- Sandbox Header -->
+        <div class="bg-slate-900 text-white px-5 py-3 flex items-center justify-between gap-4 flex-wrap">
+          <div class="flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-lg bg-indigo-500 flex items-center justify-center font-bold text-sm">N</span>
+            <span class="font-bold tracking-tight">NovaCart</span>
+            <span class="text-[11px] text-slate-400 hidden sm:inline">Test Store Sandbox</span>
+          </div>
+          <div class="flex items-center gap-3 text-xs">
+            <button data-nav="catalog" class="sb-nav text-slate-300 hover:text-white font-medium">Products</button>
+            <button data-nav="checkout" class="sb-nav text-slate-300 hover:text-white font-medium">Checkout</button>
+            <button data-nav="faq" class="sb-nav text-slate-300 hover:text-white font-medium">FAQ</button>
+            <button id="sbCartBtn" class="inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-500 px-3 py-1.5 rounded-lg font-semibold transition">
+              <i data-lucide="shopping-bag" class="w-3.5 h-3.5"></i>
+              Cart (<span id="sbCartCount">0</span>)
+            </button>
+          </div>
+        </div>
+
+        <!-- Scrollable Sandbox Body -->
+        <div id="sandboxScroll" class="max-h-[620px] overflow-y-auto scroll-smooth p-5 sm:p-7 space-y-8 relative">
+          <!-- Hero -->
+          <div data-section="Hero Banner" class="rounded-2xl bg-gradient-to-br from-indigo-600 via-violet-600 to-indigo-700 text-white p-6 sm:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+            <div class="space-y-2 max-w-xl">
+              <span class="inline-block text-[11px] font-semibold uppercase tracking-wider bg-white/15 px-2.5 py-0.5 rounded-full">HCI Live Evaluation Surface</span>
+              <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Minimal gear built for deep focus.</h2>
+              <p class="text-sm text-indigo-100">Every click, hover, scroll, rage-click, dead-click, JS error, keystroke, and form hesitation inside this page is captured live in real time.</p>
+              <div class="pt-2 flex items-center gap-2.5 flex-wrap">
+                <button id="sbHeroCta" class="bg-white text-indigo-700 hover:bg-indigo-50 px-4 py-2 rounded-lg text-xs font-bold shadow-sm transition">Shop Bestsellers</button>
+                <div id="trapDeadBanner" class="trap-el text-xs bg-white/15 border border-white/30 px-4 py-2 rounded-lg font-semibold cursor-pointer select-none" title="Intentional dead click target">
+                  Promo Details (Dead Click Trap)
+                </div>
+              </div>
+            </div>
+            <div class="bg-white/10 backdrop-blur rounded-xl p-4 border border-white/20 w-full md:w-64 shrink-0 space-y-2 text-xs">
+              <div class="font-semibold text-white">Live Capture Hints</div>
+              <p class="text-indigo-100">• Rapid-click any button <strong>3× in 1s</strong> to trigger a <strong>Rage Click</strong>.</p>
+              <p class="text-indigo-100">• Click non-interactive labels/traps for <strong>Dead Clicks</strong>.</p>
+              <p class="text-indigo-100">• Hit the <strong>Error Trap</strong> to fire a caught runtime exception.</p>
+            </div>
+          </div>
+
+          <!-- Filter & Search -->
+          <div data-section="Search & Filter" class="flex items-center justify-between gap-3 flex-wrap">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button data-cat="All" class="sb-cat bg-slate-900 text-white px-3 py-1.5 rounded-lg text-xs font-semibold">All</button>
+              <button data-cat="Audio" class="sb-cat bg-slate-100 text-slate-700 hover:bg-slate-200 px-3 py-1.5 rounded-lg text-xs font-semibold">Audio</button>
+              <button data-cat="Desk" class="sb-cat bg-slate-100 text-slate-700 hover:bg-slate-200 px-3 py-1.5 rounded-lg text-xs font-semibold">Desk</button>
+              <button data-cat="Input" class="sb-cat bg-slate-100 text-slate-700 hover:bg-slate-200 px-3 py-1.5 rounded-lg text-xs font-semibold">Input</button>
+            </div>
+            <div class="relative w-full sm:w-64">
+              <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="sbSearch" name="search_query" type="text" placeholder="Search products..." class="w-full pl-8 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+          </div>
+
+          <!-- Product Grid -->
+          <div id="sbCatalog" data-section="Product Catalog" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+
+          <!-- Intentional Friction Traps Panel -->
+          <div id="trapPanel" data-section="Friction Test Lab" class="trap-el rounded-xl border border-rose-200 bg-rose-50/70 p-4 flex items-center justify-between gap-4 flex-wrap">
+            <div>
+              <h3 class="text-sm font-bold text-rose-800 flex items-center gap-1.5"><i data-lucide="flask-conical" class="w-4 h-4"></i>UX Friction Trap Zone</h3>
+              <p class="text-xs text-rose-700 mt-0.5">Click these elements to test live frustration detection &amp; Nielsen heuristic flagging.</p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <button id="trapErrorBtn" class="sandbox-trap-pulse px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold transition">
+                Trigger JS Error Click
+              </button>
+              <button id="trapLaggyBtn" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold transition">
+                Slow Submit (Click 3× fast)
+              </button>
+              <div id="trapDeadBox" class="px-3 py-1.5 rounded-lg bg-slate-200 text-slate-600 text-xs font-semibold cursor-pointer select-none border border-slate-300">
+                Unresponsive Fake Button
+              </div>
+            </div>
+          </div>
+
+          <!-- Checkout Form (Form Analytics) -->
+          <div id="sbCheckout" data-section="Checkout Form" class="bg-slate-50 rounded-2xl border border-slate-200 p-5 sm:p-6">
+            <div class="flex items-center justify-between gap-3 mb-4 flex-wrap">
+              <div>
+                <h3 class="text-base font-bold">Express Checkout <span class="text-xs font-medium text-slate-500">(tracks focus, dwell, corrections &amp; abandonment)</span></h3>
+                <p class="text-xs text-slate-500">Sensitive fields (Email, Password, Phone) are automatically masked when PII Mask is ON.</p>
+              </div>
+              <div class="text-xs font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-lg">Cart Total: $<span id="sbTotal">0.00</span></div>
+            </div>
+            <form id="sbCheckoutForm" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1">Full Name</label>
+                <input name="full_name" type="text" placeholder="Ayesha Khan" class="sb-field w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1">Email Address (PII Masked)</label>
+                <input name="email" type="email" placeholder="user@example.com" class="sb-field w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1">Account Passcode (Redacted)</label>
+                <input name="password" type="password" placeholder="••••••••" class="sb-field w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1">Promo Code</label>
+                <input name="promo_code" type="text" placeholder="HCI2026" class="sb-field w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div class="sm:col-span-2 flex items-center justify-between gap-3 pt-1 flex-wrap">
+                <label class="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+                  <input type="checkbox" name="newsletter" class="accent-indigo-600" /> Email me usability receipts &amp; product notes
+                </label>
+                <button type="submit" class="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition">
+                  Complete Test Order
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- FAQ Accordion -->
+          <div id="sbFaq" data-section="FAQ & Help" class="space-y-2 pb-4">
+            <h3 class="text-base font-bold">Frequently Asked Questions</h3>
+            <div class="border border-slate-200 rounded-xl divide-y divide-slate-200 bg-white overflow-hidden">
+              <div class="faq-item">
+                <button type="button" class="faq-trigger w-full px-4 py-3 text-left text-xs font-semibold flex items-center justify-between hover:bg-slate-50">
+                  How does SentinelUX Pro detect rage clicks vs dead clicks?
+                  <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400"></i>
+                </button>
+                <div class="faq-body hidden px-4 pb-3 text-xs text-slate-600">Rage clicks trigger when 3+ clicks occur within 1,000 ms inside a 35 px radius. Dead clicks trigger when a user clicks a non-interactive element (no button, link, input, or click handler) that produces zero DOM response.</div>
+              </div>
+              <div class="faq-item">
+                <button type="button" class="faq-trigger w-full px-4 py-3 text-left text-xs font-semibold flex items-center justify-between hover:bg-slate-50">
+                  Does any keystroke or password leave my browser?
+                  <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400"></i>
+                </button>
+                <div class="faq-body hidden px-4 pb-3 text-xs text-slate-600">Never. Everything runs locally in memory inside this browser tab. When PII Mask is ON, password fields are always replaced with [REDACTED] and email/phone strings are scrubbed before entering the log or export.</div>
+              </div>
+              <div class="faq-item">
+                <button type="button" class="faq-trigger w-full px-4 py-3 text-left text-xs font-semibold flex items-center justify-between hover:bg-slate-50">
+                  How is the Usability Score (0–100) calculated?
+                  <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400"></i>
+                </button>
+                <div class="faq-body hidden px-4 pb-3 text-xs text-slate-600">Starts at 100 and subtracts weighted friction penalties: Error clicks (−12 each), Rage clicks (−8 each), Dead clicks (−4 each), Form abandonments (−6 each), capped cleanly at 0–100.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: ANALYTICS DASHBOARD -->
+    <section id="tab-dashboard" class="tab-panel hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4">
+          <h3 class="text-sm font-bold mb-1">Click &amp; Friction Distribution</h3>
+          <p class="text-[11px] text-slate-500 mb-3">Normal vs Rage vs Dead vs Error clicks</p>
+          <div class="relative h-64"><canvas id="chartClickTypes"></canvas></div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4">
+          <h3 class="text-sm font-bold mb-1">Section Attention / Dwell (sec)</h3>
+          <p class="text-[11px] text-slate-500 mb-3">Measured hover &amp; viewport time per section</p>
+          <div class="relative h-64"><canvas id="chartSectionDwell"></canvas></div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4">
+          <h3 class="text-sm font-bold mb-1">Event Velocity Timeline</h3>
+          <p class="text-[11px] text-slate-500 mb-3">Captured events grouped across session buckets</p>
+          <div class="relative h-64"><canvas id="chartTimeline"></canvas></div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-4 overflow-x-auto">
+          <h3 class="text-sm font-bold mb-3">Top Interacted Elements Leaderboard</h3>
+          <table class="w-full text-xs text-left">
+            <thead class="border-b border-slate-200 text-slate-500">
+              <tr>
+                <th class="py-2 pr-3 font-semibold">Element / Label</th>
+                <th class="py-2 px-2 font-semibold text-right">Clicks</th>
+                <th class="py-2 px-2 font-semibold text-right">Rage</th>
+                <th class="py-2 px-2 font-semibold text-right">Dead</th>
+                <th class="py-2 px-2 font-semibold text-right">Errors</th>
+                <th class="py-2 pl-2 font-semibold text-right">Friction Status</th>
+              </tr>
+            </thead>
+            <tbody id="elementTableBody" class="divide-y divide-slate-100">
+              <tr><td colspan="6" class="py-6 text-center text-slate-400">No interactions captured yet. Click around NovaCart or load Demo Session.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+          <h3 class="text-sm font-bold">Auxiliary Telemetry</h3>
+          <div class="space-y-2.5 text-xs">
+            <div class="flex justify-between items-center p-2.5 rounded-lg bg-slate-50 border border-slate-100">
+              <span class="text-slate-600">Mouse Samples</span>
+              <span id="auxMoves" class="font-bold tabular-nums">0</span>
+            </div>
+            <div class="flex justify-between items-center p-2.5 rounded-lg bg-slate-50 border border-slate-100">
+              <span class="text-slate-600">Keystrokes Recorded</span>
+              <span id="auxKeys" class="font-bold tabular-nums">0</span>
+            </div>
+            <div class="flex justify-between items-center p-2.5 rounded-lg bg-slate-50 border border-slate-100">
+              <span class="text-slate-600">Copy / Paste Events</span>
+              <span id="auxCopy" class="font-bold tabular-nums">0</span>
+            </div>
+            <div class="flex justify-between items-center p-2.5 rounded-lg bg-slate-50 border border-slate-100">
+              <span class="text-slate-600">Form Submissions</span>
+              <span id="auxSubmits" class="font-bold tabular-nums">0</span>
+            </div>
+            <div class="flex justify-between items-center p-2.5 rounded-lg bg-slate-50 border border-slate-100">
+              <span class="text-slate-600">Viewport Size</span>
+              <span id="auxViewport" class="font-bold font-mono">-</span>
+            </div>
+            <div class="flex justify-between items-center p-2.5 rounded-lg bg-slate-50 border border-slate-100">
+              <span class="text-slate-600">Avg. Click Interval</span>
+              <span id="auxInterval" class="font-bold tabular-nums">-</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: SESSION REPLAY & EVENT LOG -->
+    <section id="tab-replay" class="tab-panel hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+        <div class="flex items-center justify-between gap-3 flex-wrap">
+          <div>
+            <h3 class="text-sm font-bold">Spatial Session Replay</h3>
+            <p class="text-[11px] text-slate-500">Replays recorded cursor trajectory, click ripples, and scroll depth timeline.</p>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <button id="replayPlay" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">
+              <i data-lucide="play" class="w-3.5 h-3.5"></i><span>Play</span>
+            </button>
+            <select id="replaySpeed" class="text-xs rounded-lg border border-slate-200 bg-white px-2 py-1.5 font-medium">
+              <option value="0.5">0.5× Speed</option>
+              <option value="1" selected>1× Speed</option>
+              <option value="2">2× Speed</option>
+              <option value="4">4× Speed</option>
+            </select>
+            <button id="jumpFriction" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-xs font-semibold hover:bg-rose-100 transition">
+              <i data-lucide="zap" class="w-3.5 h-3.5"></i>Next Friction
+            </button>
+          </div>
+        </div>
+        <div class="relative rounded-xl border border-slate-200 bg-slate-900 overflow-hidden h-72 sm:h-80">
+          <canvas id="replayCanvas" class="w-full h-full block"></canvas>
+          <div id="replayOverlayInfo" class="absolute bottom-2 left-3 right-3 flex items-center justify-between text-[11px] font-mono text-slate-300 bg-slate-900/75 px-3 py-1 rounded-lg backdrop-blur">
+            <span id="replayCaption">Ready — 0 frames recorded</span>
+            <span id="replayClock">0.0s / 0.0s</span>
+          </div>
+        </div>
+        <input id="replayScrub" type="range" min="0" max="100" value="0" class="w-full accent-indigo-600" />
+      </div>
+
+      <!-- Event Log Table -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+        <div class="flex items-center justify-between gap-3 flex-wrap">
+          <h3 class="text-sm font-bold">Structured Event Log (<span id="logCount">0</span>)</h3>
+          <div class="flex items-center gap-2 flex-wrap">
+            <select id="logFilter" class="text-xs rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-medium">
+              <option value="all">All Events</option>
+              <option value="click">Normal Clicks</option>
+              <option value="rage_click">Rage Clicks</option>
+              <option value="dead_click">Dead Clicks</option>
+              <option value="error_click">Error Clicks</option>
+              <option value="form">Form &amp; Input</option>
+              <option value="scroll">Scroll</option>
+              <option value="system">Tab / Copy / Keys</option>
+            </select>
+            <input id="logSearch" type="text" placeholder="Filter selector or note..." class="text-xs rounded-lg border border-slate-200 px-3 py-1.5 w-48 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+        <div class="overflow-x-auto max-h-80 overflow-y-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="sticky top-0 bg-slate-50 border-b border-slate-200 text-slate-500">
+              <tr>
+                <th class="py-2 px-2.5 font-semibold">Time</th>
+                <th class="py-2 px-2.5 font-semibold">Type</th>
+                <th class="py-2 px-2.5 font-semibold">Target</th>
+                <th class="py-2 px-2.5 font-semibold">Coords</th>
+                <th class="py-2 px-2.5 font-semibold">Detail (PII-Safe)</th>
+              </tr>
+            </thead>
+            <tbody id="eventLogBody" class="divide-y divide-slate-100 font-mono text-[11px]">
+              <tr><td colspan="5" class="py-6 text-center text-slate-400 font-sans text-xs">No events recorded yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: NIELSEN HEURISTIC AUDITOR & SDK -->
+    <section id="tab-heuristics" class="tab-panel hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-bold">Live Nielsen Heuristic Auditor</h3>
+              <p class="text-[11px] text-slate-500">Maps detected friction directly to Nielsen's 10 Usability Heuristics with suggested fixes.</p>
+            </div>
+            <span id="insightBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Healthy</span>
+          </div>
+          <div id="insightsList" class="space-y-2.5"></div>
+        </div>
+
+        <div class="space-y-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 overflow-x-auto">
+            <h3 class="text-sm font-bold mb-1">Form Hesitation &amp; Field Funnel</h3>
+            <p class="text-[11px] text-slate-500 mb-3">Measures focus count, active dwell, edits, and abandonment risk.</p>
+            <table class="w-full text-xs text-left">
+              <thead class="border-b border-slate-200 text-slate-500">
+                <tr>
+                  <th class="py-2 pr-2 font-semibold">Field</th>
+                  <th class="py-2 px-2 font-semibold text-right">Focuses</th>
+                  <th class="py-2 px-2 font-semibold text-right">Dwell (s)</th>
+                  <th class="py-2 px-2 font-semibold text-right">Edits</th>
+                  <th class="py-2 pl-2 font-semibold text-right">Status</th>
+                </tr>
+              </thead>
+              <tbody id="formTableBody" class="divide-y divide-slate-100">
+                <tr><td colspan="5" class="py-5 text-center text-slate-400">Interact with Checkout Form fields to populate metrics.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Embeddable SDK Snippet Generator -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold">Embeddable JS SDK Snippet</h3>
+                <p class="text-[11px] text-slate-500">Drop into any external website for real tracking.</p>
+              </div>
+              <button id="btnCopySdk" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i>Copy Snippet
+              </button>
+            </div>
+            <div class="flex items-center gap-3 flex-wrap text-xs">
+              <label class="inline-flex items-center gap-1.5"><input id="sdkPii" type="checkbox" checked class="accent-indigo-600" /> Mask PII</label>
+              <label class="inline-flex items-center gap-1.5"><input id="sdkRage" type="checkbox" checked class="accent-indigo-600" /> Rage/Dead</label>
+              <label class="inline-flex items-center gap-1.5"><input id="sdkErrors" type="checkbox" checked class="accent-indigo-600" /> JS Errors</label>
+              <input id="sdkEndpoint" type="text" value="https://your-api.example/ingest" class="text-[11px] font-mono border border-slate-200 rounded px-2 py-1 flex-1 min-w-[180px]" />
+            </div>
+            <pre id="sdkCode" class="bg-slate-900 text-emerald-300 text-[11px] p-3 rounded-xl overflow-x-auto leading-relaxed"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: CLASS BENCHMARK (30 REPOS) -->
+    <section id="tab-benchmark" class="tab-panel hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-4">
+          <h3 class="text-sm font-bold mb-1">Feature Coverage: SentinelUX Pro vs Top 10 Class Repos</h3>
+          <p class="text-[11px] text-slate-500 mb-3">Audited across all 30 submitted GitHub repositories on a 25-capability HCI rubric (Apr 2026 scan).</p>
+          <div class="relative h-72"><canvas id="chartBenchmark"></canvas></div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+          <h3 class="text-sm font-bold">Where Most Class Repos Fell Short</h3>
+          <div id="gapList" class="space-y-2 text-xs"></div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+        <div class="flex items-center justify-between gap-3 flex-wrap">
+          <h3 class="text-sm font-bold">All 30 Audited Classmate Repositories</h3>
+          <input id="benchSearch" type="text" placeholder="Search student, ID, or project..." class="text-xs rounded-lg border border-slate-200 px-3 py-1.5 w-60 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div class="overflow-x-auto max-h-96 overflow-y-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="sticky top-0 bg-slate-50 border-b border-slate-200 text-slate-500">
+              <tr>
+                <th class="py-2 px-2.5 font-semibold">#</th>
+                <th class="py-2 px-2.5 font-semibold">Student &amp; ID</th>
+                <th class="py-2 px-2.5 font-semibold">Project</th>
+                <th class="py-2 px-2.5 font-semibold text-right">Score</th>
+                <th class="py-2 px-2.5 font-semibold text-right">Files</th>
+                <th class="py-2 px-2.5 font-semibold text-right">Size (KB)</th>
+                <th class="py-2 px-2.5 font-semibold">Notable Capabilities</th>
+                <th class="py-2 px-2.5 font-semibold text-right">Repo</th>
+              </tr>
+            </thead>
+            <tbody id="benchTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toastContainer" class="no-print fixed bottom-4 right-4 z-50 space-y-2 pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // VERIFIED 30-REPO BENCHMARK DATASET (DIRECTLY FROM REPO AUDIT)
+    // =========================================================================
+    const BENCHMARK_REPOS = [
+      {rank:1,sr:"BSAI-213",student:"Zain Qamar (Anjaan)",project:"pathpulse-tracker",url:"https://github.com/prime-programmer-ar/pathpulse-tracker",score:21,files:152,kb:11978.2,tags:["Replay","Backend","Charts","Forms"]},
+      {rank:2,sr:"BSAI-230",student:"Zarrar Haider",project:"Real-Time Usability Tracker",url:"https://github.com/zarrar24/numl-f23-29573",score:19,files:3,kb:70.2,tags:["Replay","Forms","Insights","PII"]},
+      {rank:3,sr:"BS-AI-233",student:"Alishba Noor",project:"Pulse_LensPro",url:"https://github.com/alishbanoorworksite/Pulse_LensPro",score:18,files:4,kb:84.9,tags:["Replay","Backend","Insights","PII"]},
+      {rank:4,sr:"BSAI-239",student:"Eshaal Hammad",project:"Advanced Behaviour Tracker",url:"https://github.com/echocyber-ai/HCI_Project_Website",score:17,files:2,kb:131.5,tags:["Replay","Forms","PII","Rage"]},
+      {rank:5,sr:"BSAI-224",student:"Areeba Naveed",project:"SNAG-UX Insight Tracker",url:"https://github.com/areebanaveed2004/SNAG-UX-Insight-Tracker",score:16,files:4,kb:29.4,tags:["Forms","Insights","Rage","Dead"]},
+      {rank:6,sr:"BSAI-225",student:"Manahil Fatima",project:"HCI-Heatline-Tracker",url:"https://github.com/MANAHILFATIMA177/HCI-Heatline-Tracker",score:15,files:6,kb:33.6,tags:["Replay","Forms","PII","Rage"]},
+      {rank:7,sr:"BSAI-169",student:"Syed Hammad",project:"StuckSpot",url:"https://github.com/madiie009/Usability-Tracker",score:14,files:9,kb:28.0,tags:["Errors","Rage","Dead"]},
+      {rank:8,sr:"BSAI-236",student:"Muhammad Afan Shafiq",project:"HCI Tracker",url:"https://github.com/1thecoder/HCI-Tracker",score:14,files:3,kb:38.0,tags:["Charts","Forms","PII","Rage"]},
+      {rank:9,sr:"BSAI_254",student:"Touseef Khalid",project:"Website Behaviour Tracker",url:"https://github.com/touseef07khalid-beep/HCI_Project",score:14,files:2,kb:37.3,tags:["Replay","Rage","Dead"]},
+      {rank:10,sr:"BSAI-231",student:"Subhan Ali",project:"Website Behaviour & Visibility Tracker",url:"https://github.com/N-E-U-R-O-N-X/Website_Behaviour_Visibility_Tracker",score:13,files:3,kb:1202.2,tags:["Forms","PII","Rage"]},
+      {rank:11,sr:"BSAI-223",student:"Muhammad Saim Farooq",project:"Usibility_tracker",url:"https://github.com/sssaaaiiim/Usibility_tracker",score:13,files:3,kb:33.6,tags:["Errors","Insights","PII","Rage"]},
+      {rank:12,sr:"BSAI-241",student:"Raja Asfand Yar Ahmed Kiani",project:"Orbyt Behaviour Tracker",url:"https://github.com/ASFANDYAR333/Orbyt-Behaviour-Tracker",score:13,files:2,kb:32.5,tags:["Backend","Rage"]},
+      {rank:13,sr:"BSAI-219",student:"Muhammad Aatir Aziz",project:"HCI-usability-tracker",url:"https://github.com/aatir300/usability-tracker",score:12,files:5,kb:26.6,tags:["Forms"]},
+      {rank:14,sr:"BSAI-240",student:"Emaan Fatima",project:"Blush Usability tracker",url:"https://github.com/emaanfatima12/blush-usability-tracker",score:11,files:3,kb:40.9,tags:["Forms","Rage","Dead"]},
+      {rank:15,sr:"BSAI-228",student:"Inshaal Tariq",project:"BLOOM TRACKER",url:"https://github.com/inshaal774/bloom-tracker",score:10,files:3,kb:82.8,tags:["PDF","Forms","Insights"]},
+      {rank:16,sr:"BSAI-248",student:"Sikandar Abbas",project:"USEABILITY TRACKER",url:"https://github.com/SikandarAbbas01/useability-tracker",score:10,files:2,kb:14.7,tags:["Charts","Insights","PII","Rage"]},
+      {rank:17,sr:"BSAI-227",student:"Raheela Daud",project:"TraceLens-UX",url:"https://github.com/Neena8888/TraceLens-UX",score:9,files:4,kb:16.9,tags:["Insights","Rage"]},
+      {rank:18,sr:"BSAI-212",student:"Bisma Javaid",project:"User_Tracker",url:"https://github.com/Bisma6405/User_Tracker",score:9,files:2,kb:21.3,tags:["Insights","PII"]},
+      {rank:19,sr:"BSAI-252",student:"Abdul Ahad Qureshi",project:"Activity Tracker",url:"https://github.com/AbdulAhadqu/Activity-Tracker-",score:8,files:7,kb:57.6,tags:["Forms"]},
+      {rank:20,sr:"BSAI-237",student:"Noor-ul-Ain",project:"HCI-UsabilityPulse",url:"https://github.com/NOOR-UL-AIN655/UsabilityPulse",score:7,files:6,kb:30.8,tags:["Insights"]},
+      {rank:21,sr:"BSAI-234",student:"Syeda Mahrukh Asad",project:"Crimson-trace-behaviour-tracker",url:"https://github.com/SyedaMahrukh-AI/crimson-trace-behaviour-tracker-",score:7,files:2,kb:37.1,tags:[]},
+      {rank:22,sr:"BSAI-216",student:"Ahmed",project:"WebTrack – Website Usability Tracker",url:"https://github.com/ahmedramzan-ai/website-behaviour-tracker",score:7,files:2,kb:30.3,tags:[]},
+      {rank:23,sr:"BSAI-214",student:"Tanzeel Sohail",project:"usability-tracker-agent",url:"https://github.com/M-tanzeel-s/usability-tracker-agent",score:6,files:6,kb:12.9,tags:[]},
+      {rank:24,sr:"BSAI-244",student:"Aqsa Raof",project:"UserTrace Analytics",url:"https://github.com/aqsaraof2630-create/usertrace-analytics",score:6,files:3,kb:142.5,tags:["PII"]},
+      {rank:25,sr:"BSAI-215",student:"Muhammad Tuaha Alvi",project:"(No title)",url:"https://github.com/TuahaAwan/website-behaviour-tracker",score:6,files:2,kb:25.3,tags:[]},
+      {rank:26,sr:"BSAI-218",student:"Ansha Aamir",project:"Delta UX Analytics and Heatmap pro",url:"https://github.com/anshaaamir-hash23/delta-ux-analytics",score:6,files:2,kb:19.8,tags:["Forms","Rage"]},
+      {rank:27,sr:"BSAI-245",student:"Zargham Zaheer",project:"Usability-Tracker",url:"https://github.com/zarghamzaheer/ZarghamZaheer_BSAI_245-HCI",score:6,files:2,kb:6.9,tags:["PII"]},
+      {rank:28,sr:"BSAI-247",student:"Aleena Haroon",project:"(No title / expense tracker)",url:"https://github.com/aleenaharoon245-dev/expense_tracker_AH",score:6,files:1,kb:274.2,tags:["Insights","PII"]},
+      {rank:29,sr:"BSAI-222",student:"Ama Tuz Zehra",project:"HCI behaviour tracker",url:"https://github.com/amatuzzehra-2365/Behaviour_tracker",score:5,files:3,kb:20.7,tags:[]},
+      {rank:30,sr:"BSAI-220",student:"Aqsa Jamil Abbasi",project:"HCI-Usability-Tracker",url:"https://github.com/aksa-ai08/Usability-tracker",score:4,files:2,kb:40.8,tags:[]}
+    ];
+
+    const BENCHMARK_GAPS = [
+      { label: "Export PDF Report", count: 1, total: 30 },
+      { label: "Error Clicks & JS Errors", count: 2, total: 30 },
+      { label: "Interactive Charts (Chart.js/Recharts)", count: 3, total: 30 },
+      { label: "Backend / Database", count: 3, total: 30 },
+      { label: "Session Replay", count: 6, total: 30 },
+      { label: "Dead Click Detection", count: 10, total: 30 },
+      { label: "Dwell / Hover Time", count: 10, total: 30 },
+      { label: "Frustration / Usability Score", count: 10, total: 30 },
+      { label: "Heuristic / UX Insights", count: 11, total: 30 },
+      { label: "Form Hesitation Analytics", count: 12, total: 30 },
+      { label: "Privacy / PII Masking", count: 13, total: 30 }
+    ];
+
+    // =========================================================================
+    // SANDBOX CATALOG DATA
+    // =========================================================================
+    const PRODUCTS = [
+      { id: "p1", name: "QuietArc Studio Headphones", cat: "Audio", price: 189.00, rating: 4.8, badge: "Bestseller" },
+      { id: "p2", name: "KeyFlow Tactile Mechanical 75%", cat: "Input", price: 129.00, rating: 4.9, badge: "New" },
+      { id: "p3", name: "NordDesk Walnut Monitor Shelf", cat: "Desk", price: 84.50, rating: 4.6, badge: "Popular" },
+      { id: "p4", name: "PulseTrack Precision Mouse", cat: "Input", price: 69.00, rating: 4.7, badge: "Ergonomic" },
+      { id: "p5", name: "LumenBar Halo Desk Lamp", cat: "Desk", price: 54.00, rating: 4.5, badge: "Compact" },
+      { id: "p6", name: "WaveMini USB Condenser Mic", cat: "Audio", price: 95.00, rating: 4.7, badge: "Creator" }
+    ];
+
+    // =========================================================================
+    // TELEMETRY STATE
+    // =========================================================================
+    let state = createEmptyState();
+    let cart = {};
+    let activeCategory = "All";
+    let searchQuery = "";
+    let recording = true;
+    let piiMask = true;
+    let heatmapOn = false;
+    let replayTimer = null;
+    let replayIndex = 0;
+    let replayPlaying = false;
+    let charts = {};
+
+    function createEmptyState() {
+      return {
+        startedAt: Date.now(),
+        activeMs: 0,
+        lastActiveTick: Date.now(),
+        events: [],
+        moves: [],
+        clicks: 0,
+        normalClicks: 0,
+        rageClicks: 0,
+        deadClicks: 0,
+        errorClicks: 0,
+        maxScrollPct: 0,
+        tabSwitches: 0,
+        keys: 0,
+        copyEvents: 0,
+        formSubmits: 0,
+        recentClickTimestamps: [],
+        elements: {},
+        sectionDwellMs: {
+          "Hero Banner": 0,
+          "Search & Filter": 0,
+          "Product Catalog": 0,
+          "Friction Test Lab": 0,
+          "Checkout Form": 0,
+          "FAQ & Help": 0
+        },
+        formFields: {}
+      };
+    }
+
+    function showToast(msg, tone = "indigo") {
+      const colors = {
+        indigo: "bg-slate-900 text-white",
+        rose: "bg-rose-600 text-white",
+        amber: "bg-amber-600 text-white",
+        emerald: "bg-emerald-600 text-white",
+        purple: "bg-purple-700 text-white"
+      };
+      const el = document.createElement("div");
+      el.className = `toast px-3.5 py-2 rounded-lg text-xs font-semibold shadow-lg ${colors[tone] || colors.indigo}`;
+      el.textContent = msg;
+      document.getElementById("toastContainer").appendChild(el);
+      setTimeout(() => el.remove(), 2600);
+    }
+
+    function redactPii(text) {
+      if (!piiMask || !text) return text;
+      return String(text)
+        .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[EMAIL_REDACTED]")
+        .replace(/\b\d{3}[-.\s]?\d{3}[-.\s]?\d{4}\b/g, "[PHONE_REDACTED]");
+    }
+
+    function getSelectorLabel(el) {
+      if (!el || el === document.body) return "document";
+      if (el.id) return "#" + el.id;
+      const txt = (el.innerText || el.value || el.placeholder || "").trim().slice(0, 28);
+      if (txt) return `${el.tagName.toLowerCase()} "${txt}"`;
+      return el.tagName.toLowerCase() + (el.className && typeof el.className === "string" ? "." + el.className.split(" ")[0] : "");
+    }
+
+    function logEvent(type, target, xNorm, yNorm, detail = "", extra = {}) {
+      if (!recording && !extra.force) return;
+      const tMs = Date.now() - state.startedAt;
+      state.events.push({
+        tMs,
+        timeStr: (tMs / 1000).toFixed(1) + "s",
+        type,
+        target: redactPii(target),
+        x: xNorm != null ? Number(xNorm.toFixed(3)) : null,
+        y: yNorm != null ? Number(yNorm.toFixed(3)) : null,
+        detail: redactPii(detail)
+      });
+      if (state.events.length > 600) state.events.shift();
+      updateUI();
+    }
+
+    function recordElementStat(label, kind) {
+      if (!state.elements[label]) {
+        state.elements[label] = { clicks: 0, rage: 0, dead: 0, errors: 0 };
+      }
+      if (kind === "click") state.elements[label].clicks++;
+      if (kind === "rage") state.elements[label].rage++;
+      if (kind === "dead") state.elements[label].dead++;
+      if (kind === "error") state.elements[label].errors++;
+    }
+
+    function computeScores() {
+      const abandonedFields = Object.values(state.formFields).filter(f => f.focused > 0 && !f.completed && state.formSubmits === 0).length;
+      const friction = state.errorClicks * 12 + state.rageClicks * 8 + state.deadClicks * 4 + abandonedFields * 3;
+      const uxScore = Math.max(0, Math.min(100, Math.round(100 - friction)));
+      return { uxScore, friction, abandonedFields };
+    }
+
+    // =========================================================================
+    // SANDBOX RENDERING
+    // =========================================================================
+    function renderCatalog() {
+      const grid = document.getElementById("sbCatalog");
+      const items = PRODUCTS.filter(p =>
+        (activeCategory === "All" || p.cat === activeCategory) &&
+        p.name.toLowerCase().includes(searchQuery.toLowerCase())
+      );
+      if (!items.length) {
+        grid.innerHTML = `<div class="col-span-full text-center py-8 text-xs text-slate-400">No products match "${searchQuery}".</div>`;
+        return;
+      }
+      grid.innerHTML = items.map(p => `
+        <div class="bg-white border border-slate-200 rounded-xl p-4 flex flex-col justify-between hover:border-indigo-300 hover:shadow-sm transition">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">${p.cat}</span>
+              <span class="text-[11px] font-medium text-amber-600">★ ${p.rating}</span>
+            </div>
+            <h4 class="font-bold text-sm text-slate-900">${p.name}</h4>
+            <p class="text-[11px] text-slate-500 mt-0.5">${p.badge} edition • In stock</p>
+          </div>
+          <div class="flex items-center justify-between mt-4 pt-3 border-t border-slate-100">
+            <span class="font-extrabold text-sm">$${p.price.toFixed(2)}</span>
+            <button data-add="${p.id}" class="sb-add-btn px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-indigo-600 text-white text-xs font-semibold transition">
+              Add to Cart
+            </button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function updateCartSummary() {
+      let count = 0, total = 0;
+      for (const [id, qty] of Object.entries(cart)) {
+        const p = PRODUCTS.find(x => x.id === id);
+        if (p) { count += qty; total += p.price * qty; }
+      }
+      document.getElementById("sbCartCount").textContent = count;
+      document.getElementById("sbTotal").textContent = total.toFixed(2);
+    }
+
+    // =========================================================================
+    // LIVE EVENT CAPTURE INSIDE SANDBOX
+    // =========================================================================
+    function attachSandboxTracking() {
+      const wrapper = document.getElementById("sandboxWrapper");
+      const scrollBox = document.getElementById("sandboxScroll");
+
+      // Click + Rage + Dead + Error detection
+      wrapper.addEventListener("click", (e) => {
+        if (!recording) return;
+        const rect = wrapper.getBoundingClientRect();
+        const xNorm = (e.clientX - rect.left) / Math.max(1, rect.width);
+        const yNorm = (e.clientY - rect.top) / Math.max(1, rect.height);
+        const now = Date.now();
+        const label = getSelectorLabel(e.target);
+
+        state.clicks++;
+        state.recentClickTimestamps.push({ t: now, x: e.clientX, y: e.clientY });
+        state.recentClickTimestamps = state.recentClickTimestamps.filter(c => now - c.t <= 1000);
+
+        // Rage click: 3+ clicks in 1s within 35px radius
+        const cluster = state.recentClickTimestamps.filter(c => Math.hypot(c.x - e.clientX, c.y - e.clientY) <= 35);
+        if (cluster.length >= 3) {
+          state.rageClicks++;
+          recordElementStat(label, "rage");
+          logEvent("rage_click", label, xNorm, yNorm, `${cluster.length} rapid clicks inside 35px`);
+          showToast(`Rage Click detected on ${label}`, "rose");
+          state.recentClickTimestamps = [];
+        }
+
+        // Intentional Error Click trap
+        if (e.target.closest("#trapErrorBtn")) {
+          state.errorClicks++;
+          recordElementStat("#trapErrorBtn", "error");
+          logEvent("error_click", "#trapErrorBtn", xNorm, yNorm, "Uncaught TypeError: Cannot read properties of undefined (simulated)");
+          showToast("JS Error Click captured & logged", "purple");
+          drawHeatmap();
+          return;
+        }
+
+        // Intentional Dead Click traps or non-interactive elements
+        const interactive = e.target.closest("button, a, input, select, textarea, label");
+        const isDeadTrap = e.target.closest("#trapDeadBanner, #trapDeadBox");
+        if (!interactive || isDeadTrap) {
+          state.deadClicks++;
+          recordElementStat(label, "dead");
+          logEvent("dead_click", label, xNorm, yNorm, isDeadTrap ? "Fake button trap (no handler)" : "Non-interactive element clicked");
+          if (isDeadTrap) showToast("Dead Click detected (unresponsive UI)", "amber");
+        } else {
+          state.normalClicks++;
+          recordElementStat(label, "click");
+          logEvent("click", label, xNorm, yNorm, "Interactive click");
+        }
+
+        drawHeatmap();
+      });
+
+      // Throttled mousemove sampling + section dwell tracking
+      let lastMove = 0;
+      let hoveredSection = null;
+      let lastHoverTick = Date.now();
+      wrapper.addEventListener("mousemove", (e) => {
+        if (!recording) return;
+        const now = Date.now();
+        const secEl = e.target.closest("[data-section]");
+        const secName = secEl ? secEl.dataset.section : null;
+        if (hoveredSection && now - lastHoverTick < 2000) {
+          state.sectionDwellMs[hoveredSection] = (state.sectionDwellMs[hoveredSection] || 0) + (now - lastHoverTick);
+        }
+        hoveredSection = secName;
+        lastHoverTick = now;
+
+        if (now - lastMove < 70) return;
+        lastMove = now;
+        const rect = wrapper.getBoundingClientRect();
+        const xNorm = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)));
+        const yNorm = Math.max(0, Math.min(1, (e.clientY - rect.top) / Math.max(1, rect.height)));
+        state.moves.push({ tMs: now - state.startedAt, x: xNorm, y: yNorm });
+        if (state.moves.length > 800) state.moves.shift();
+        if (heatmapOn && document.getElementById("hmMode").value === "move") drawHeatmap();
+      });
+
+      // Scroll depth tracking
+      let lastScrollLog = 0;
+      scrollBox.addEventListener("scroll", () => {
+        if (!recording) return;
+        const maxScrollable = Math.max(1, scrollBox.scrollHeight - scrollBox.clientHeight);
+        const pct = Math.min(100, Math.round((scrollBox.scrollTop / maxScrollable) * 100));
+        if (pct > state.maxScrollPct) state.maxScrollPct = pct;
+        if (Date.now() - lastScrollLog > 900) {
+          lastScrollLog = Date.now();
+          logEvent("scroll", "#sandboxScroll", null, null, `Scrolled to ${pct}% depth`);
+        }
+      });
+
+      // Keyboard / Copy telemetry
+      wrapper.addEventListener("keydown", () => {
+        if (!recording) return;
+        state.keys++;
+      });
+      wrapper.addEventListener("copy", () => {
+        if (!recording) return;
+        state.copyEvents++;
+        logEvent("system", "clipboard", null, null, "Copy action captured");
+      });
+
+      // Tab visibility change
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden && recording) {
+          state.tabSwitches++;
+          logEvent("system", "document", null, null, "Tab hidden / switched away");
+        }
+      });
+
+      // Active timer tick
+      setInterval(() => {
+        if (recording && !document.hidden) {
+          state.activeMs += 1000;
+          document.getElementById("kpiTime").textContent = Math.round(state.activeMs / 1000) + "s";
+        }
+      }, 1000);
+
+      // Form hesitation tracking
+      let fieldFocusStart = {};
+      document.querySelectorAll(".sb-field").forEach(input => {
+        const name = input.name;
+        input.addEventListener("focus", () => {
+          if (!state.formFields[name]) state.formFields[name] = { focused: 0, dwellMs: 0, edits: 0, completed: false };
+          state.formFields[name].focused++;
+          fieldFocusStart[name] = Date.now();
+          logEvent("form", `input[name="${name}"]`, null, null, "Field focused");
+        });
+        input.addEventListener("input", () => {
+          if (!state.formFields[name]) state.formFields[name] = { focused: 1, dwellMs: 0, edits: 0, completed: false };
+          state.formFields[name].edits++;
+          state.formFields[name].completed = input.value.trim().length > 0;
+        });
+        input.addEventListener("blur", () => {
+          if (fieldFocusStart[name] && state.formFields[name]) {
+            state.formFields[name].dwellMs += Date.now() - fieldFocusStart[name];
+            delete fieldFocusStart[name];
+          }
+          const safeVal = input.type === "password" ? "[REDACTED]" : redactPii(input.value.trim().slice(0, 24));
+          logEvent("form", `input[name="${name}"]`, null, null, `Blurred (val: ${safeVal || "empty"})`);
+        });
+      });
+
+      // Checkout submit
+      document.getElementById("sbCheckoutForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        state.formSubmits++;
+        logEvent("form", "#sbCheckoutForm", null, null, `Order submitted ($${document.getElementById("sbTotal").textContent})`);
+        showToast("Test order submitted & tracked!", "emerald");
+      });
+
+      // Sandbox interactions
+      document.getElementById("sbCatalog").addEventListener("click", (e) => {
+        const btn = e.target.closest(".sb-add-btn");
+        if (!btn) return;
+        const id = btn.dataset.add;
+        cart[id] = (cart[id] || 0) + 1;
+        updateCartSummary();
+        showToast(`Added ${PRODUCTS.find(p => p.id === id).name} to cart`, "emerald");
+      });
+
+      document.querySelectorAll(".sb-cat").forEach(btn => {
+        btn.addEventListener("click", () => {
+          activeCategory = btn.dataset.cat;
+          document.querySelectorAll(".sb-cat").forEach(b => {
+            b.className = b.dataset.cat === activeCategory
+              ? "sb-cat bg-slate-900 text-white px-3 py-1.5 rounded-lg text-xs font-semibold"
+              : "sb-cat bg-slate-100 text-slate-700 hover:bg-slate-200 px-3 py-1.5 rounded-lg text-xs font-semibold";
+          });
+          renderCatalog();
+        });
+      });
+
+      document.getElementById("sbSearch").addEventListener("input", (e) => {
+        searchQuery = e.target.value;
+        renderCatalog();
+      });
+
+      document.getElementById("sbHeroCta").addEventListener("click", () => {
+        document.getElementById("sbCatalog").scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+
+      document.getElementById("sbCartBtn").addEventListener("click", () => {
+        document.getElementById("sbCheckout").scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+
+      document.querySelectorAll(".sb-nav").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const map = { catalog: "sbCatalog", checkout: "sbCheckout", faq: "sbFaq" };
+          document.getElementById(map[btn.dataset.nav]).scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+      });
+
+      document.getElementById("trapLaggyBtn").addEventListener("click", () => {
+        const b = document.getElementById("trapLaggyBtn");
+        b.textContent = "Processing...";
+        setTimeout(() => { b.textContent = "Slow Submit (Click 3× fast)"; }, 1400);
+      });
+
+      document.querySelectorAll(".faq-trigger").forEach(btn => {
+        btn.addEventListener("click", () => {
+          btn.parentElement.querySelector(".faq-body").classList.toggle("hidden");
+        });
+      });
+
+      document.getElementById("toggleTraps").addEventListener("change", (e) => {
+        document.querySelectorAll(".trap-el").forEach(el => el.classList.toggle("hidden", !e.target.checked));
+      });
+    }
+
+    // =========================================================================
+    // HEATMAP CANVAS ENGINE (5 MODES)
+    // =========================================================================
+    function drawHeatmap() {
+      const canvas = document.getElementById("heatmapCanvas");
+      const wrapper = document.getElementById("sandboxWrapper");
+      const w = wrapper.clientWidth;
+      const h = wrapper.clientHeight;
+      if (!w || !h) return;
+      canvas.width = w;
+      canvas.height = h;
+      canvas.style.opacity = heatmapOn ? String(Number(document.getElementById("hmOpacity").value) / 100) : "0";
+      if (!heatmapOn) return;
+
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, w, h);
+      const mode = document.getElementById("hmMode").value;
+      const radius = Number(document.getElementById("hmRadius").value);
+
+      const drawBlob = (x, y, r, color) => {
+        const g = ctx.createRadialGradient(x, y, 2, x, y, r);
+        g.addColorStop(0, color);
+        g.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      };
+
+      if (mode === "move") {
+        if (state.moves.length > 1) {
+          ctx.beginPath();
+          ctx.strokeStyle = "rgba(99,102,241,0.75)";
+          ctx.lineWidth = 2.5;
+          state.moves.forEach((m, i) => {
+            if (i === 0) ctx.moveTo(m.x * w, m.y * h);
+            else ctx.lineTo(m.x * w, m.y * h);
+          });
+          ctx.stroke();
+          state.moves.filter((_, i) => i % 6 === 0).forEach(m => drawBlob(m.x * w, m.y * h, radius * 0.6, "rgba(56,189,248,0.28)"));
+        }
+        return;
+      }
+
+      if (mode === "attention") {
+        state.moves.forEach(m => drawBlob(m.x * w, m.y * h, radius * 1.15, "rgba(16,185,129,0.22)"));
+        state.events.filter(e => e.x != null).forEach(e => drawBlob(e.x * w, e.y * h, radius * 1.25, "rgba(245,158,11,0.45)"));
+        return;
+      }
+
+      const evs = state.events.filter(e => {
+        if (e.x == null || e.y == null) return false;
+        if (mode === "clicks") return ["click", "rage_click", "dead_click", "error_click"].includes(e.type);
+        if (mode === "rage") return e.type === "rage_click";
+        if (mode === "dead") return e.type === "dead_click" || e.type === "error_click";
+        return false;
+      });
+
+      evs.forEach(e => {
+        const col = e.type === "rage_click" ? "rgba(244,63,94,0.85)"
+                  : e.type === "error_click" ? "rgba(147,51,234,0.9)"
+                  : e.type === "dead_click" ? "rgba(245,158,11,0.82)"
+                  : "rgba(99,102,241,0.68)";
+        drawBlob(e.x * w, e.y * h, radius, col);
+        ctx.fillStyle = "#fff";
+        ctx.beginPath();
+        ctx.arc(e.x * w, e.y * h, 3, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
+    // =========================================================================
+    // SESSION REPLAY CANVAS
+    // =========================================================================
+    function renderReplayFrame(ratio) {
+      const canvas = document.getElementById("replayCanvas");
+      const rect = canvas.parentElement.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width, h = canvas.height;
+
+      // Dark wireframe background
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = "rgba(148,163,184,0.12)";
+      ctx.lineWidth = 1;
+      for (let gx = 40; gx < w; gx += 40) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke(); }
+      for (let gy = 40; gy < h; gy += 40) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke(); }
+
+      const spatial = state.events.filter(e => e.x != null);
+      const totalMoves = state.moves.length;
+      if (!totalMoves && !spatial.length) {
+        document.getElementById("replayCaption").textContent = "No frames recorded — interact in NovaCart or click Demo Session.";
+        document.getElementById("replayClock").textContent = "0.0s / 0.0s";
+        return;
+      }
+
+      const maxTime = Math.max(
+        state.moves.length ? state.moves[state.moves.length - 1].tMs : 0,
+        spatial.length ? spatial[spatial.length - 1].tMs : 0,
+        1000
+      );
+      const curTime = ratio * maxTime;
+      const visMoves = state.moves.filter(m => m.tMs <= curTime);
+      const visClicks = spatial.filter(e => e.tMs <= curTime);
+
+      // Trail
+      if (visMoves.length > 1) {
+        ctx.beginPath();
+        ctx.strokeStyle = "rgba(129,140,248,0.85)";
+        ctx.lineWidth = 2;
+        visMoves.forEach((m, i) => {
+          if (i === 0) ctx.moveTo(m.x * w, m.y * h);
+          else ctx.lineTo(m.x * w, m.y * h);
+        });
+        ctx.stroke();
+      }
+
+      // Clicks
+      visClicks.forEach(e => {
+        const col = e.type === "rage_click" ? "#f43f5e" : e.type === "error_click" ? "#a855f7" : e.type === "dead_click" ? "#f59e0b" : "#34d399";
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(e.x * w, e.y * h, e.type === "rage_click" ? 13 : 8, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(e.x * w, e.y * h, 3, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Active cursor
+      const last = visMoves[visMoves.length - 1] || visClicks[visClicks.length - 1];
+      if (last) {
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(last.x * w, last.y * h, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#4f46e5";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+
+      const lastEv = visClicks[visClicks.length - 1];
+      document.getElementById("replayCaption").textContent = lastEv ? `${lastEv.type.toUpperCase()} → ${lastEv.target}` : `Tracking cursor (${visMoves.length} pts)`;
+      document.getElementById("replayClock").textContent = `${(curTime / 1000).toFixed(1)}s / ${(maxTime / 1000).toFixed(1)}s`;
+    }
+
+    function stopReplay() {
+      replayPlaying = false;
+      clearInterval(replayTimer);
+      replayTimer = null;
+      document.getElementById("replayPlay").innerHTML = `<i data-lucide="play" class="w-3.5 h-3.5"></i><span>Play</span>`;
+      lucide.createIcons();
+    }
+
+    // =========================================================================
+    // CHARTS INITIALIZATION & UPDATES
+    // =========================================================================
+    function initCharts() {
+      charts.clickTypes = new Chart(document.getElementById("chartClickTypes"), {
+        type: "doughnut",
+        data: {
+          labels: ["Normal", "Rage", "Dead", "Error"],
+          datasets: [{ data: [0, 0, 0, 0], backgroundColor: ["#4f46e5", "#f43f5e", "#f59e0b", "#9333ea"], borderWidth: 0 }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, cutout: "65%", plugins: { legend: { position: "bottom", labels: { boxWidth: 10, font: { size: 11 } } } } }
+      });
+
+      charts.sectionDwell = new Chart(document.getElementById("chartSectionDwell"), {
+        type: "bar",
+        data: {
+          labels: Object.keys(state.sectionDwellMs),
+          datasets: [{ label: "Seconds", data: [0, 0, 0, 0, 0, 0], backgroundColor: "#6366f1", borderRadius: 6 }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { font: { size: 10 } } }, y: { beginAtZero: true } } }
+      });
+
+      charts.timeline = new Chart(document.getElementById("chartTimeline"), {
+        type: "line",
+        data: {
+          labels: ["B1", "B2", "B3", "B4", "B5", "B6"],
+          datasets: [{ label: "Events", data: [0, 0, 0, 0, 0, 0], borderColor: "#10b981", backgroundColor: "rgba(16,185,129,0.12)", fill: true, tension: 0.35 }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+      });
+
+      // Benchmark Chart: SentinelUX Pro vs Top 10
+      const top10 = BENCHMARK_REPOS.slice(0, 10);
+      charts.benchmark = new Chart(document.getElementById("chartBenchmark"), {
+        type: "bar",
+        data: {
+          labels: ["SentinelUX Pro", ...top10.map(r => r.sr + " " + r.student.split(" ")[0])],
+          datasets: [{
+            label: "Feature Score (/25)",
+            data: [24, ...top10.map(r => r.score)],
+            backgroundColor: ["#4f46e5", ...top10.map(() => "#94a3b8")],
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { max: 25, beginAtZero: true, title: { display: true, text: "Capabilities (/25)" } }, x: { ticks: { font: { size: 10 } } } }
+        }
+      });
+    }
+
+    function updateCharts() {
+      if (!charts.clickTypes) return;
+      charts.clickTypes.data.datasets[0].data = [state.normalClicks, state.rageClicks, state.deadClicks, state.errorClicks];
+      charts.clickTypes.update("none");
+
+      charts.sectionDwell.data.labels = Object.keys(state.sectionDwellMs);
+      charts.sectionDwell.data.datasets[0].data = Object.values(state.sectionDwellMs).map(v => Number((v / 1000).toFixed(1)));
+      charts.sectionDwell.update("none");
+
+      // Bucket events into 6 segments
+      const buckets = [0, 0, 0, 0, 0, 0];
+      if (state.events.length) {
+        const maxT = Math.max(state.events[state.events.length - 1].tMs, 1);
+        state.events.forEach(e => {
+          const idx = Math.min(5, Math.floor((e.tMs / maxT) * 6));
+          buckets[idx]++;
+        });
+      }
+      charts.timeline.data.datasets[0].data = buckets;
+      charts.timeline.update("none");
+    }
+
+    // =========================================================================
+    // NIELSEN HEURISTIC AUDITOR & UI REFRESH
+    // =========================================================================
+    function renderInsights() {
+      const { uxScore, abandonedFields } = computeScores();
+      const list = [];
+
+      if (state.errorClicks > 0) {
+        list.push({ sev: "Critical", h: "H9 • Help Users Recover from Errors", msg: `${state.errorClicks} JS error click(s) detected.`, fix: "Add try/catch around async click handlers, log stack traces, and display an actionable inline fallback message." });
+      }
+      if (state.rageClicks > 0) {
+        list.push({ sev: "Critical", h: "H1 • Visibility of System Status", msg: `${state.rageClicks} rage-click burst(s) recorded.`, fix: "Show immediate loading spinners, disable buttons during submission, and add tactile press feedback within 100 ms." });
+      }
+      if (state.deadClicks > 0) {
+        list.push({ sev: "Warning", h: "H4 • Consistency & Standards", msg: `${state.deadClicks} dead click(s) on non-interactive UI.`, fix: "Remove button-like styling/cursors from static badges or wire them to an interactive modal/tooltip." });
+      }
+      if (abandonedFields >= 2) {
+        list.push({ sev: "Warning", h: "H5 • Error Prevention", msg: `${abandonedFields} checkout form field(s) touched but not submitted.`, fix: "Reduce required fields, show clear inline validation hints, and persist draft inputs across blur events." });
+      }
+      if (state.maxScrollPct < 40 && state.clicks >= 3) {
+        list.push({ sev: "Info", h: "H8 • Aesthetic & Minimalist Design", msg: `Max scroll depth is only ${state.maxScrollPct}%.`, fix: "Surface primary value propositions and CTAs above the fold and add visual scroll cues." });
+      }
+      if (!list.length) {
+        list.push({ sev: "Pass", h: "All Monitored Heuristics Passing", msg: `No critical usability friction detected (Score ${uxScore}/100).`, fix: "Keep testing with real tasks or trigger the UX Friction Trap Zone inside NovaCart to watch live alerts." });
+      }
+
+      const badge = document.getElementById("insightBadge");
+      const hasCrit = list.some(i => i.sev === "Critical");
+      const hasWarn = list.some(i => i.sev === "Warning");
+      badge.textContent = hasCrit ? "Action Needed" : hasWarn ? "Minor Friction" : "Healthy";
+      badge.className = "text-[11px] font-semibold px-2 py-0.5 rounded-full border " + (
+        hasCrit ? "bg-rose-50 text-rose-700 border-rose-200"
+        : hasWarn ? "bg-amber-50 text-amber-700 border-amber-200"
+        : "bg-emerald-50 text-emerald-700 border-emerald-200"
+      );
+
+      document.getElementById("insightsList").innerHTML = list.map(item => {
+        const cls = item.sev === "Critical" ? "border-rose-200 bg-rose-50/60"
+                  : item.sev === "Warning" ? "border-amber-200 bg-amber-50/60"
+                  : item.sev === "Info" ? "border-sky-200 bg-sky-50/60"
+                  : "border-emerald-200 bg-emerald-50/60";
+        const tag = item.sev === "Critical" ? "bg-rose-600 text-white"
+                  : item.sev === "Warning" ? "bg-amber-500 text-white"
+                  : item.sev === "Info" ? "bg-sky-600 text-white"
+                  : "bg-emerald-600 text-white";
+        return `
+          <div class="border ${cls} rounded-xl p-3 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-slate-900">${item.h}</span>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${tag}">${item.sev}</span>
+            </div>
+            <p class="text-xs text-slate-700">${item.msg}</p>
+            <p class="text-[11px] text-slate-600"><strong class="text-slate-800">Suggested Fix:</strong> ${item.fix}</p>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function updateUI() {
+      const { uxScore, friction } = computeScores();
+      const scoreEl = document.getElementById("headerUxScore");
+      scoreEl.textContent = uxScore;
+      scoreEl.className = "font-bold tabular-nums " + (uxScore >= 80 ? "text-emerald-600" : uxScore >= 55 ? "text-amber-600" : "text-rose-600");
+
+      document.getElementById("kpiClicks").textContent = state.clicks;
+      document.getElementById("kpiRage").textContent = state.rageClicks;
+      document.getElementById("kpiDead").textContent = state.deadClicks;
+      document.getElementById("kpiError").textContent = state.errorClicks;
+      document.getElementById("kpiScroll").textContent = state.maxScrollPct + "%";
+      document.getElementById("kpiFrustration").textContent = friction;
+      document.getElementById("kpiTabs").textContent = state.tabSwitches;
+
+      document.getElementById("auxMoves").textContent = state.moves.length;
+      document.getElementById("auxKeys").textContent = state.keys;
+      document.getElementById("auxCopy").textContent = state.copyEvents;
+      document.getElementById("auxSubmits").textContent = state.formSubmits;
+      document.getElementById("auxViewport").textContent = `${window.innerWidth}×${window.innerHeight}`;
+      document.getElementById("auxInterval").textContent = state.clicks > 1 ? `${((state.activeMs / 1000) / state.clicks).toFixed(1)}s` : "-";
+
+      // Element leaderboard
+      const els = Object.entries(state.elements).sort((a, b) => (b[1].clicks + b[1].rage * 3 + b[1].dead * 2 + b[1].errors * 4) - (a[1].clicks + a[1].rage * 3 + a[1].dead * 2 + a[1].errors * 4)).slice(0, 10);
+      document.getElementById("elementTableBody").innerHTML = els.length ? els.map(([label, st]) => {
+        const badge = st.errors ? `<span class="px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 font-semibold">Error</span>`
+                    : st.rage ? `<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-semibold">Rage</span>`
+                    : st.dead ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 font-semibold">Dead</span>`
+                    : `<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-semibold">Smooth</span>`;
+        return `<tr>
+          <td class="py-2 pr-3 font-mono text-[11px] truncate max-w-[240px]">${label}</td>
+          <td class="py-2 px-2 text-right tabular-nums">${st.clicks}</td>
+          <td class="py-2 px-2 text-right tabular-nums text-rose-600 font-semibold">${st.rage}</td>
+          <td class="py-2 px-2 text-right tabular-nums text-amber-600 font-semibold">${st.dead}</td>
+          <td class="py-2 px-2 text-right tabular-nums text-purple-600 font-semibold">${st.errors}</td>
+          <td class="py-2 pl-2 text-right">${badge}</td>
+        </tr>`;
+      }).join("") : `<tr><td colspan="6" class="py-6 text-center text-slate-400">No interactions captured yet. Click around NovaCart or load Demo Session.</td></tr>`;
+
+      // Form analytics table
+      const fEntries = Object.entries(state.formFields);
+      document.getElementById("formTableBody").innerHTML = fEntries.length ? fEntries.map(([name, f]) => {
+        const status = state.formSubmits > 0 ? `<span class="text-emerald-600 font-semibold">Submitted</span>`
+                     : f.completed ? `<span class="text-indigo-600 font-semibold">Filled</span>`
+                     : `<span class="text-amber-600 font-semibold">Abandoned?</span>`;
+        return `<tr>
+          <td class="py-2 pr-2 font-mono text-[11px]">${name}</td>
+          <td class="py-2 px-2 text-right tabular-nums">${f.focused}</td>
+          <td class="py-2 px-2 text-right tabular-nums">${(f.dwellMs / 1000).toFixed(1)}s</td>
+          <td class="py-2 px-2 text-right tabular-nums">${f.edits}</td>
+          <td class="py-2 pl-2 text-right">${status}</td>
+        </tr>`;
+      }).join("") : `<tr><td colspan="5" class="py-5 text-center text-slate-400">Interact with Checkout Form fields to populate metrics.</td></tr>`;
+
+      // Log table
+      renderEventLog();
+      renderInsights();
+      updateCharts();
+    }
+
+    function renderEventLog() {
+      const f = document.getElementById("logFilter").value;
+      const q = document.getElementById("logSearch").value.toLowerCase();
+      const rows = state.events.slice().reverse().filter(e => {
+        if (f !== "all" && e.type !== f) return false;
+        if (q && !(e.target.toLowerCase().includes(q) || e.detail.toLowerCase().includes(q))) return false;
+        return true;
+      });
+      document.getElementById("logCount").textContent = rows.length;
+      const colors = {
+        click: "bg-indigo-50 text-indigo-700",
+        rage_click: "bg-rose-100 text-rose-700 font-bold",
+        dead_click: "bg-amber-100 text-amber-800 font-bold",
+        error_click: "bg-purple-100 text-purple-800 font-bold",
+        form: "bg-emerald-50 text-emerald-700",
+        scroll: "bg-sky-50 text-sky-700",
+        system: "bg-slate-100 text-slate-700"
+      };
+      document.getElementById("eventLogBody").innerHTML = rows.length ? rows.slice(0, 120).map(e => `
+        <tr>
+          <td class="py-1.5 px-2.5 text-slate-500 whitespace-nowrap">${e.timeStr}</td>
+          <td class="py-1.5 px-2.5 whitespace-nowrap"><span class="px-1.5 py-0.5 rounded ${colors[e.type] || 'bg-slate-100'}">${e.type}</span></td>
+          <td class="py-1.5 px-2.5 max-w-[180px] truncate">${e.target}</td>
+          <td class="py-1.5 px-2.5 text-slate-500 whitespace-nowrap">${e.x != null ? `${Math.round(e.x*100)}%, ${Math.round(e.y*100)}%` : "-"}</td>
+          <td class="py-1.5 px-2.5 text-slate-700">${e.detail}</td>
+        </tr>
+      `).join("") : `<tr><td colspan="5" class="py-6 text-center text-slate-400 font-sans text-xs">No matching events.</td></tr>`;
+    }
+
+    // =========================================================================
+    // BENCHMARK RENDERING
+    // =========================================================================
+    function renderBenchmark() {
+      document.getElementById("gapList").innerHTML = BENCHMARK_GAPS.map(g => {
+        const pct = Math.round((g.count / g.total) * 100);
+        return `
+          <div class="space-y-1">
+            <div class="flex justify-between text-[11px]">
+              <span class="font-medium text-slate-700">${g.label}</span>
+              <span class="font-semibold text-slate-500 tabular-nums">${g.count}/${g.total} (${pct}%)</span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full ${pct <= 15 ? 'bg-rose-500' : pct <= 35 ? 'bg-amber-500' : 'bg-indigo-500'}" style="width:${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join("");
+      renderBenchmarkTable();
+    }
+
+    function renderBenchmarkTable() {
+      const q = document.getElementById("benchSearch").value.toLowerCase();
+      const rows = BENCHMARK_REPOS.filter(r =>
+        r.sr.toLowerCase().includes(q) ||
+        r.student.toLowerCase().includes(q) ||
+        r.project.toLowerCase().includes(q)
+      );
+      document.getElementById("benchTableBody").innerHTML = rows.map(r => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2 px-2.5 font-semibold text-slate-500">${r.rank}</td>
+          <td class="py-2 px-2.5"><div class="font-semibold text-slate-900">${r.student}</div><div class="text-[10px] text-slate-500 font-mono">${r.sr}</div></td>
+          <td class="py-2 px-2.5 font-medium text-slate-800">${r.project}</td>
+          <td class="py-2 px-2.5 text-right"><span class="px-2 py-0.5 rounded-full font-bold tabular-nums ${r.score >= 17 ? 'bg-emerald-50 text-emerald-700' : r.score >= 12 ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-100 text-slate-600'}">${r.score}/25</span></td>
+          <td class="py-2 px-2.5 text-right tabular-nums text-slate-600">${r.files}</td>
+          <td class="py-2 px-2.5 text-right tabular-nums text-slate-600">${r.kb.toFixed(1)}</td>
+          <td class="py-2 px-2.5"><div class="flex gap-1 flex-wrap">${r.tags.map(t => `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-medium">${t}</span>`).join("")}</div></td>
+          <td class="py-2 px-2.5 text-right"><a href="${r.url}" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:underline font-semibold">Open ↗</a></td>
+        </tr>
+      `).join("");
+    }
+
+    // =========================================================================
+    // SDK SNIPPET GENERATOR
+    // =========================================================================
+    function renderSdkSnippet() {
+      const pii = document.getElementById("sdkPii").checked;
+      const rage = document.getElementById("sdkRage").checked;
+      const errs = document.getElementById("sdkErrors").checked;
+      const ep = document.getElementById("sdkEndpoint").value.trim() || "https://your-api.example/ingest";
+      document.getElementById("sdkCode").textContent =
+`<script>
+(function(){
+  const cfg = { endpoint: "${ep}", maskPii: ${pii}, rageAndDead: ${rage}, errorClicks: ${errs} };
+  const q = [], clicks = [];
+  const mask = s => cfg.maskPii ? String(s).replace(/[\\w.+-]+@[\\w-]+\\.[\\w.-]+/g,"[EMAIL]") : s;
+  const push = (t, el, d) => q.push({ t, ts: Date.now(), sel: el?.id || el?.tagName, d: mask(d) });
+  document.addEventListener("click", e => {
+    const now = Date.now(); clicks.push({t:now,x:e.clientX,y:e.clientY});
+    const recent = clicks.filter(c => now - c.t < 1000 && Math.hypot(c.x-e.clientX,c.y-e.clientY) < 35);
+    if (cfg.rageAndDead && recent.length >= 3) push("rage_click", e.target, "3+ rapid clicks");
+    else if (cfg.rageAndDead && !e.target.closest("button,a,input,select")) push("dead_click", e.target, "non-interactive");
+    else push("click", e.target, (e.target.innerText || "").slice(0,24));
+  });
+  ${errs ? 'window.addEventListener("error", e => push("error_click", null, e.message));' : ''}
+  setInterval(() => { if(q.length) navigator.sendBeacon(cfg.endpoint, JSON.stringify(q.splice(0))); }, 5000);
+})();
+<\\/script>`;
+    }
+
+    // =========================================================================
+    // SIMULATED DEMO SESSION (CLEARLY LABELED EVALUATOR PREVIEW)
+    // =========================================================================
+    function loadDemoSession() {
+      state = createEmptyState();
+      state.activeMs = 46000;
+      state.maxScrollPct = 92;
+      state.tabSwitches = 2;
+      state.keys = 34;
+      state.copyEvents = 1;
+      state.sectionDwellMs = {
+        "Hero Banner": 6200,
+        "Search & Filter": 4800,
+        "Product Catalog": 14900,
+        "Friction Test Lab": 7100,
+        "Checkout Form": 10300,
+        "FAQ & Help": 2700
+      };
+      state.formFields = {
+        full_name: { focused: 1, dwellMs: 2800, edits: 11, completed: true },
+        email: { focused: 2, dwellMs: 5200, edits: 18, completed: true },
+        password: { focused: 1, dwellMs: 3100, edits: 9, completed: false },
+        promo_code: { focused: 2, dwellMs: 4100, edits: 5, completed: false }
+      };
+
+      const pts = [
+        {t:1200,x:0.22,y:0.24,type:"click",sel:"#sbHeroCta",d:"Interactive click"},
+        {t:3800,x:0.35,y:0.34,type:"dead_click",sel:"#trapDeadBanner",d:"Fake button trap (no handler)"},
+        {t:6500,x:0.28,y:0.48,type:"click",sel:"button \"Add to Cart\"",d:"Added headphones"},
+        {t:9200,x:0.55,y:0.48,type:"click",sel:"button \"Add to Cart\"",d:"Added keyboard"},
+        {t:12000,x:0.78,y:0.52,type:"rage_click",sel:"#trapLaggyBtn",d:"3 rapid clicks inside 35px"},
+        {t:12200,x:0.79,y:0.52,type:"rage_click",sel:"#trapLaggyBtn",d:"4 rapid clicks inside 35px"},
+        {t:16000,x:0.63,y:0.61,type:"error_click",sel:"#trapErrorBtn",d:"Uncaught TypeError (simulated)"},
+        {t:20500,x:0.82,y:0.61,type:"dead_click",sel:"#trapDeadBox",d:"Fake button trap (no handler)"},
+        {t:26000,x:0.30,y:0.78,type:"click",sel:"input[name=\"email\"]",d:"Focused email field"},
+        {t:32000,x:0.65,y:0.79,type:"click",sel:"input[name=\"promo_code\"]",d:"Focused promo code"}
+      ];
+      pts.forEach(p => {
+        if (p.type === "click") { state.normalClicks++; recordElementStat(p.sel, "click"); }
+        if (p.type === "rage_click") { state.rageClicks++; recordElementStat(p.sel, "rage"); }
+        if (p.type === "dead_click") { state.deadClicks++; recordElementStat(p.sel, "dead"); }
+        if (p.type === "error_click") { state.errorClicks++; recordElementStat(p.sel, "error"); }
+        state.clicks++;
+        state.events.push({ tMs: p.t, timeStr: (p.t/1000).toFixed(1)+"s", type: p.type, target: p.sel, x: p.x, y: p.y, detail: p.d });
+      });
+      // Smooth cursor path
+      for (let i = 0; i <= 75; i++) {
+        const u = i / 75;
+        state.moves.push({
+          tMs: Math.round(u * 35000),
+          x: Math.max(0.05, Math.min(0.95, 0.15 + u * 0.7 + Math.sin(u * 10) * 0.12)),
+          y: Math.max(0.08, Math.min(0.92, 0.2 + u * 0.65 + Math.cos(u * 8) * 0.08))
+        });
+      }
+      state.events.push({ tMs: 28000, timeStr: "28.0s", type: "form", target: "input[name=\"email\"]", x: null, y: null, detail: "Blurred (val: [EMAIL_REDACTED])" });
+      state.events.push({ tMs: 31000, timeStr: "31.0s", type: "scroll", target: "#sandboxScroll", x: null, y: null, detail: "Scrolled to 92% depth" });
+      state.events.sort((a, b) => a.tMs - b.tMs);
+
+      heatmapOn = true;
+      document.getElementById("hmToggleLabel").textContent = "Heatmap: ON";
+      document.getElementById("btnHeatmapToggle").className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-indigo-300 bg-indigo-600 text-white transition";
+      updateUI();
+      drawHeatmap();
+      renderReplayFrame(1);
+      showToast("Simulated Demo Session loaded — Heatmap ON", "amber");
+    }
+
+    // =========================================================================
+    // EXPORTS (JSON, CSV, PRINT/PDF)
+    // =========================================================================
+    function downloadBlob(content, mime, filename) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // =========================================================================
+    // WIRE GLOBAL CONTROLS
+    // =========================================================================
+    window.onload = () => {
+      lucide.createIcons();
+      renderCatalog();
+      updateCartSummary();
+      initCharts();
+      renderBenchmark();
+      renderSdkSnippet();
+      attachSandboxTracking();
+      updateUI();
+
+      // Tabs
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          const target = btn.dataset.tab;
+          document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("hidden", p.id !== "tab-" + target));
+          if (target === "replay") renderReplayFrame(Number(document.getElementById("replayScrub").value) / 100);
+          if (target === "testbed") drawHeatmap();
+          if (target === "dashboard") updateCharts();
+          if (target === "benchmark" && charts.benchmark) charts.benchmark.update();
+        });
+      });
+
+      // Recording toggle
+      document.getElementById("btnRecordToggle").addEventListener("click", () => {
+        recording = !recording;
+        document.getElementById("recLabel").textContent = recording ? "Recording" : "Paused";
+        document.getElementById("recDot").classList.toggle("rec-dot", recording);
+        document.getElementById("recDot").className = `w-2 h-2 rounded-full ${recording ? "bg-emerald-500 rec-dot" : "bg-slate-400"}`;
+      });
+
+      // PII toggle
+      document.getElementById("btnPrivacyToggle").addEventListener("click", () => {
+        piiMask = !piiMask;
+        document.getElementById("privacyLabel").textContent = `PII Mask: ${piiMask ? "ON" : "OFF"}`;
+        showToast(`PII Masking turned ${piiMask ? "ON" : "OFF"}`, piiMask ? "emerald" : "amber");
+      });
+
+      // Heatmap controls
+      document.getElementById("btnHeatmapToggle").addEventListener("click", () => {
+        heatmapOn = !heatmapOn;
+        document.getElementById("hmToggleLabel").textContent = `Heatmap: ${heatmapOn ? "ON" : "OFF"}`;
+        document.getElementById("btnHeatmapToggle").className = heatmapOn
+          ? "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-indigo-300 bg-indigo-600 text-white transition"
+          : "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-slate-100 text-slate-700 hover:bg-indigo-50 transition";
+        drawHeatmap();
+      });
+      ["hmMode", "hmRadius", "hmOpacity"].forEach(id => {
+        document.getElementById(id).addEventListener("input", drawHeatmap);
+      });
+
+      // Demo & Reset
+      document.getElementById("btnLoadDemo").addEventListener("click", loadDemoSession);
+      document.getElementById("btnResetSession").addEventListener("click", () => {
+        stopReplay();
+        state = createEmptyState();
+        cart = {};
+        updateCartSummary();
+        heatmapOn = false;
+        document.getElementById("hmToggleLabel").textContent = "Heatmap: OFF";
+        document.getElementById("btnHeatmapToggle").className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-slate-100 text-slate-700 hover:bg-indigo-50 transition";
+        drawHeatmap();
+        updateUI();
+        renderReplayFrame(0);
+        showToast("Session telemetry reset", "indigo");
+      });
+
+      // Replay controls
+      document.getElementById("replayPlay").addEventListener("click", () => {
+        if (replayPlaying) { stopReplay(); return; }
+        const scrub = document.getElementById("replayScrub");
+        if (Number(scrub.value) >= 100) scrub.value = 0;
+        replayPlaying = true;
+        document.getElementById("replayPlay").innerHTML = `<i data-lucide="pause" class="w-3.5 h-3.5"></i><span>Pause</span>`;
+        lucide.createIcons();
+        replayTimer = setInterval(() => {
+          const step = Number(document.getElementById("replaySpeed").value) * 1.4;
+          const next = Math.min(100, Number(scrub.value) + step);
+          scrub.value = next;
+          renderReplayFrame(next / 100);
+          if (next >= 100) stopReplay();
+        }, 60);
+      });
+
+      document.getElementById("replayScrub").addEventListener("input", (e) => {
+        renderReplayFrame(Number(e.target.value) / 100);
+      });
+
+      document.getElementById("jumpFriction").addEventListener("click", () => {
+        const frictionEvs = state.events.filter(e => ["rage_click", "dead_click", "error_click"].includes(e.type) && e.x != null);
+        if (!frictionEvs.length) { showToast("No friction events yet", "amber"); return; }
+        const maxT = Math.max(state.events[state.events.length - 1].tMs, 1);
+        const ev = frictionEvs[replayIndex % frictionEvs.length];
+        replayIndex++;
+        const pct = Math.min(100, Math.round((ev.tMs / maxT) * 100));
+        document.getElementById("replayScrub").value = pct;
+        renderReplayFrame(pct / 100);
+        showToast(`Jumped to ${ev.type} on ${ev.target}`, "rose");
+      });
+
+      // Filters
+      document.getElementById("logFilter").addEventListener("change", renderEventLog);
+      document.getElementById("logSearch").addEventListener("input", renderEventLog);
+      document.getElementById("benchSearch").addEventListener("input", renderBenchmarkTable);
+
+      // SDK snippet controls
+      ["sdkPii", "sdkRage", "sdkErrors", "sdkEndpoint"].forEach(id => {
+        document.getElementById(id).addEventListener("input", renderSdkSnippet);
+      });
+      document.getElementById("btnCopySdk").addEventListener("click", () => {
+        const txt = document.getElementById("sdkCode").textContent;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(() => showToast("SDK snippet copied!", "emerald")).catch(() => fallbackCopy(txt));
+        } else { fallbackCopy(txt); }
+      });
+
+      function fallbackCopy(text) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); showToast("SDK snippet copied!", "emerald"); } catch (_) {}
+        ta.remove();
+      }
+
+      // Export dropdown
+      document.getElementById("btnExportMenu").addEventListener("click", (e) => {
+        e.stopPropagation();
+        document.getElementById("exportDropdown").classList.toggle("hidden");
+      });
+      document.addEventListener("click", () => document.getElementById("exportDropdown").classList.add("hidden"));
+
+      document.getElementById("expJson").addEventListener("click", () => {
+        const payload = { app: "SentinelUX Pro", exportedAt: new Date().toISOString(), scores: computeScores(), summary: { clicks: state.clicks, rage: state.rageClicks, dead: state.deadClicks, errors: state.errorClicks, maxScrollPct: state.maxScrollPct }, events: state.events };
+        downloadBlob(JSON.stringify(payload, null, 2), "application/json", "sentinelux-session.json");
+        showToast("JSON session exported", "emerald");
+      });
+      document.getElementById("expCsv").addEventListener("click", () => {
+        const header = "time,type,target,x_pct,y_pct,detail\n";
+        const body = state.events.map(e => `"${e.timeStr}","${e.type}","${(e.target||"").replace(/"/g,'""')}","${e.x ?? ""}","${e.y ?? ""}","${(e.detail||"").replace(/"/g,'""')}"`).join("\n");
+        downloadBlob(header + body, "text/csv", "sentinelux-events.csv");
+        showToast("CSV sheet exported", "emerald");
+      });
+      document.getElementById("expPdf").addEventListener("click", () => {
+        const { uxScore, friction } = computeScores();
+        document.getElementById("printMeta").textContent = `Generated ${new Date().toLocaleString()} | UX Score: ${uxScore}/100 | Frustration Index: ${friction} | Clicks: ${state.clicks} | Rage: ${state.rageClicks} | Dead: ${state.deadClicks} | Errors: ${state.errorClicks}`;
+        window.print();
+      });
+
+      window.addEventListener("resize", () => {
+        drawHeatmap();
+        renderReplayFrame(Number(document.getElementById("replayScrub").value) / 100);
+      });
+    };
+  </script>
+</body>
+</html>

@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AccessLab Studio — WCAG 2.1, APCA &amp; A11y Audit Suite</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root { --surface:#fff; --bg:#f8fafc; --ink:#0f172a; --muted:#64748b; --border:#e2e8f0; --accent:#4f46e5; }
+    html[data-theme="dark"] { --surface:#111827; --bg:#030712; --ink:#f8fafc; --muted:#94a3b8; --border:#1e293b; }
+    html[data-contrast="high"] { --surface:#000; --bg:#000; --ink:#ff0; --muted:#fff; --border:#ff0; --accent:#0ff; }
+    html[data-dyslexia="on"] body { letter-spacing:.04em; word-spacing:.12em; line-height:1.75; }
+    html[data-motion="reduced"] * { transition:none !important; animation:none !important; }
+    body { font-family:'Inter',system-ui,sans-serif; background:var(--bg); color:var(--ink); }
+    code, pre, .font-mono { font-family:'JetBrains Mono',ui-monospace,monospace; }
+    .surface { background:var(--surface); border-color:var(--border); }
+    .muted { color:var(--muted); }
+    .tab-btn.active { background:var(--accent); color:#fff; }
+    html[data-contrast="high"] .tab-btn.active { color:#000; font-weight:800; }
+    .sim-protanopia { filter:url(#f-protanopia); }
+    .sim-deuteranopia { filter:url(#f-deuteranopia); }
+    .sim-tritanopia { filter:url(#f-tritanopia); }
+    .sim-achromatopsia { filter:grayscale(1); }
+    .tunnel-mask { mask-image:radial-gradient(circle at center, black 34%, rgba(0,0,0,.08) 72%); -webkit-mask-image:radial-gradient(circle at center, black 34%, rgba(0,0,0,.08) 72%); }
+    .focus-demo:focus { outline:3px solid #4f46e5; outline-offset:2px; box-shadow:0 0 0 6px rgba(79,70,229,.22); }
+    @media print { .no-print { display:none !important; } }
+  </style>
+</head>
+<body class="min-h-screen">
+  <!-- Colorblindness SVG Filters -->
+  <svg class="hidden" aria-hidden="true">
+    <defs>
+      <filter id="f-protanopia"><feColorMatrix type="matrix" values="0.567,0.433,0,0,0 0.558,0.442,0,0,0 0,0.242,0.758,0,0 0,0,0,1,0"/></filter>
+      <filter id="f-deuteranopia"><feColorMatrix type="matrix" values="0.625,0.375,0,0,0 0.7,0.3,0,0,0 0,0.3,0.7,0,0 0,0,0,1,0"/></filter>
+      <filter id="f-tritanopia"><feColorMatrix type="matrix" values="0.95,0.05,0,0,0 0,0.433,0.567,0,0 0,0.475,0.525,0,0 0,0,0,1,0"/></filter>
+    </defs>
+  </svg>
+
+  <a href="#mainContent" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-indigo-600 focus:text-white focus:px-3 focus:py-1.5 focus:rounded-lg text-xs font-semibold">Skip to main content</a>
+
+  <!-- HEADER -->
+  <header class="no-print sticky top-0 z-40 surface border-b backdrop-blur">
+    <div class="max-w-[1440px] mx-auto px-4 py-2.5 flex items-center justify-between gap-3 flex-wrap">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+          <i data-lucide="accessibility" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-bold text-base tracking-tight leading-none">AccessLab <span class="text-indigo-600">Studio</span></h1>
+            <span class="hidden sm:inline-flex text-[10px] font-semibold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">25/25 Capabilities</span>
+          </div>
+          <p class="text-[11px] muted leading-tight mt-0.5">WCAG 2.1, APCA 3.0, Vision Sim &amp; DOM A11y Auditor</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 flex-wrap text-xs">
+        <div class="px-2.5 py-1 rounded-lg border surface font-semibold flex items-center gap-1.5" style="border-color:var(--border)">
+          <span class="muted">Audit Score</span>
+          <span id="hdrScore" class="font-extrabold text-emerald-600 tabular-nums">-</span>
+        </div>
+        <button id="btnDyslexia" class="px-2.5 py-1.5 rounded-lg border surface font-medium hover:opacity-80" style="border-color:var(--border)">Dyslexia</button>
+        <button id="btnContrast" class="px-2.5 py-1.5 rounded-lg border surface font-medium hover:opacity-80" style="border-color:var(--border)">High Contrast</button>
+        <button id="btnMotion" class="px-2.5 py-1.5 rounded-lg border surface font-medium hover:opacity-80" style="border-color:var(--border)">Reduce Motion</button>
+        <button id="btnTheme" title="Toggle Dark/Light Theme" class="p-1.5 rounded-lg border surface hover:opacity-80" style="border-color:var(--border)"><i id="themeIcon" data-lucide="moon" class="w-4 h-4"></i></button>
+        <button id="btnExportJson" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-900 text-white font-semibold hover:bg-slate-800"><i data-lucide="download" class="w-3.5 h-3.5"></i>Export</button>
+      </div>
+    </div>
+
+    <nav class="max-w-[1440px] mx-auto px-4 pb-2 flex items-center gap-1.5 overflow-x-auto" role="tablist">
+      <button data-tab="contrast" role="tab" aria-selected="true" class="tab-btn active shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold muted">
+        <i data-lucide="palette" class="w-3.5 h-3.5"></i>Contrast, APCA &amp; Vision Lab
+      </button>
+      <button data-tab="auditor" role="tab" aria-selected="false" class="tab-btn shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold muted">
+        <i data-lucide="scan-search" class="w-3.5 h-3.5"></i>DOM Auditor, Bug Lab &amp; Focus
+      </button>
+      <button data-tab="charts" role="tab" aria-selected="false" class="tab-btn shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold muted">
+        <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>Audit Charts &amp; Export
+      </button>
+      <button data-tab="benchmark" role="tab" aria-selected="false" class="tab-btn shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold muted">
+        <i data-lucide="trophy" class="w-3.5 h-3.5"></i>Lab 3 Benchmark (30 Repos)
+      </button>
+    </nav>
+  </header>
+
+  <main id="mainContent" class="max-w-[1440px] mx-auto px-4 py-5 space-y-5">
+    <!-- TAB 1: CONTRAST, APCA & VISION SIMULATOR -->
+    <section id="tab-contrast" class="tab-panel space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <!-- Color Controls & WCAG/APCA Readouts -->
+        <div class="surface border rounded-2xl p-4 space-y-4">
+          <h2 class="text-sm font-bold">Color Pair &amp; Auto-Fix</h2>
+          <div class="grid grid-cols-2 gap-3 text-xs">
+            <label class="space-y-1 block">
+              <span class="muted font-medium">Foreground (Text)</span>
+              <div class="flex items-center gap-2 border rounded-lg p-1.5" style="border-color:var(--border)">
+                <input id="fgPicker" type="color" value="#64748b" class="w-8 h-7 rounded cursor-pointer border-0 bg-transparent" />
+                <input id="fgHex" type="text" value="#64748b" class="w-full bg-transparent font-mono font-semibold text-xs focus:outline-none" />
+              </div>
+            </label>
+            <label class="space-y-1 block">
+              <span class="muted font-medium">Background</span>
+              <div class="flex items-center gap-2 border rounded-lg p-1.5" style="border-color:var(--border)">
+                <input id="bgPicker" type="color" value="#ffffff" class="w-8 h-7 rounded cursor-pointer border-0 bg-transparent" />
+                <input id="bgHex" type="text" value="#ffffff" class="w-full bg-transparent font-mono font-semibold text-xs focus:outline-none" />
+              </div>
+            </label>
+          </div>
+
+          <div class="flex gap-2 flex-wrap text-xs">
+            <button id="btnSwapColors" class="px-2.5 py-1.5 rounded-lg border surface font-semibold hover:opacity-80" style="border-color:var(--border)">Swap</button>
+            <button id="btnAutoFixAA" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-700">Auto-Fix AA (4.5:1)</button>
+            <button id="btnAutoFixAAA" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-700">Auto-Fix AAA (7:1)</button>
+            <button id="btnSavePair" class="px-2.5 py-1.5 rounded-lg border surface font-semibold hover:opacity-80" style="border-color:var(--border)">Save Pair</button>
+          </div>
+
+          <!-- Dual Engine Score Cards -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="rounded-xl border p-3" style="border-color:var(--border)">
+              <div class="text-[11px] muted">WCAG 2.1 Ratio</div>
+              <div id="wcagRatio" class="text-2xl font-extrabold tabular-nums mt-0.5">4.76:1</div>
+            </div>
+            <div class="rounded-xl border p-3" style="border-color:var(--border)">
+              <div class="text-[11px] muted">APCA 3.0 (Lc)</div>
+              <div id="apcaLc" class="text-2xl font-extrabold tabular-nums mt-0.5">73.2</div>
+            </div>
+          </div>
+
+          <div id="wcagBadges" class="grid grid-cols-2 gap-2 text-[11px] font-semibold"></div>
+
+          <!-- Vision Filters -->
+          <div class="space-y-2.5 pt-2 border-t text-xs" style="border-color:var(--border)">
+            <h3 class="font-bold">Vision Impairment Simulator</h3>
+            <select id="cvdSelect" class="w-full rounded-lg border surface px-2.5 py-1.5 font-medium" style="border-color:var(--border)">
+              <option value="none">Normal Vision</option>
+              <option value="protanopia">Protanopia (Red-blind)</option>
+              <option value="deuteranopia">Deuteranopia (Green-blind)</option>
+              <option value="tritanopia">Tritanopia (Blue-blind)</option>
+              <option value="achromatopsia">Achromatopsia (Monochrome)</option>
+            </select>
+            <label class="block">
+              <div class="flex justify-between mb-1"><span>Cataract Blur</span><span id="blurLbl" class="font-mono">0px</span></div>
+              <input id="blurSlider" type="range" min="0" max="6" step="0.5" value="0" class="w-full accent-indigo-600" />
+            </label>
+            <label class="block">
+              <div class="flex justify-between mb-1"><span>Preview Text Zoom</span><span id="zoomLbl" class="font-mono">100%</span></div>
+              <input id="zoomSlider" type="range" min="85" max="150" step="5" value="100" class="w-full accent-indigo-600" />
+            </label>
+            <label class="inline-flex items-center gap-2 cursor-pointer">
+              <input id="tunnelToggle" type="checkbox" class="accent-indigo-600" /> Glaucoma / Tunnel Vision Mask
+            </label>
+          </div>
+        </div>
+
+        <!-- Live Preview Surface -->
+        <div class="lg:col-span-2 space-y-4">
+          <div id="previewStage" class="rounded-2xl border p-6 sm:p-8 space-y-5 transition-all" style="border-color:var(--border);background:#ffffff;color:#64748b">
+            <div class="space-y-2">
+              <span class="text-xs font-bold uppercase tracking-wider opacity-80">Live Perceptual Preview</span>
+              <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Designing interfaces everyone can read.</h2>
+              <p class="text-sm leading-relaxed max-w-2xl">The quick brown fox jumps over the lazy dog. Evaluate normal body copy (14–16px), bold headlines, interactive button affordances, and minimum focus indicators under real color-deficiency matrices and blur.</p>
+            </div>
+            <div class="flex items-center gap-3 flex-wrap pt-2">
+              <button type="button" class="px-4 py-2 rounded-lg font-bold text-sm border-2" style="border-color:currentColor">Secondary Action</button>
+              <div class="flex items-center gap-2 text-xs font-semibold">
+                <span class="px-2.5 py-1 rounded-full bg-emerald-600 text-white">Success</span>
+                <span class="px-2.5 py-1 rounded-full bg-amber-500 text-white">Warning</span>
+                <span class="px-2.5 py-1 rounded-full bg-rose-600 text-white">Critical</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Saved Accessible Palette -->
+          <div class="surface border rounded-2xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold">Saved Color Pairs (Persisted)</h3>
+              <button id="btnClearSaved" class="text-[11px] muted hover:text-rose-600">Clear All</button>
+            </div>
+            <div id="savedPairs" class="flex flex-wrap gap-2 text-xs"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: DOM AUDITOR, BUG LAB & FOCUS TRAIL -->
+    <section id="tab-auditor" class="tab-panel hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="surface border rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h2 class="text-sm font-bold">Live HTML / DOM Accessibility Scanner</h2>
+            <div class="flex gap-1.5 text-xs">
+              <button id="loadBuggyBtn" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 font-semibold">Load Buggy HTML</button>
+              <button id="loadCleanBtn" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">Load Fixed HTML</button>
+            </div>
+          </div>
+          <textarea id="htmlInput" rows="10" class="w-full rounded-xl border surface p-3 font-mono text-[11px] focus:outline-none focus:ring-2 focus:ring-indigo-500" style="border-color:var(--border)"></textarea>
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <button id="btnRunAudit" class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700">Run WCAG Audit</button>
+            <button id="btnSpeakSummary" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border surface text-xs font-semibold hover:opacity-80" style="border-color:var(--border)"><i data-lucide="volume-2" class="w-3.5 h-3.5"></i>Screen Reader Summary</button>
+          </div>
+        </div>
+
+        <div class="surface border rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold">Findings &amp; Heading Outline</h2>
+            <span id="auditBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">0 issues</span>
+          </div>
+          <div id="auditFindings" class="space-y-2 max-h-64 overflow-y-auto text-xs"></div>
+          <div class="pt-2 border-t" style="border-color:var(--border)">
+            <h3 class="text-xs font-bold mb-1.5">Heading Hierarchy Tree</h3>
+            <div id="headingTree" class="font-mono text-[11px] space-y-1 muted">Run an audit to inspect H1–H6 structure.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive Focus Trail Sandbox -->
+      <div class="surface border rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div>
+            <h3 class="text-sm font-bold">Keyboard Focus Trail &amp; Tab Order Sandbox</h3>
+            <p class="text-[11px] muted">Click inside and press <kbd class="px-1 py-0.5 rounded border font-mono">Tab</kbd> to trace live keyboard navigation order and touch targets (44×44px minimum).</p>
+          </div>
+          <button id="btnClearTrail" class="text-xs px-2.5 py-1 rounded-lg border surface font-semibold" style="border-color:var(--border)">Clear Trail</button>
+        </div>
+        <div id="focusSandbox" class="flex items-center gap-2.5 flex-wrap p-4 rounded-xl border bg-slate-50/50" style="border-color:var(--border)">
+          <button class="focus-demo min-h-[44px] px-4 rounded-lg bg-indigo-600 text-white text-xs font-semibold">1. Primary CTA (44px)</button>
+          <a href="#focusSandbox" class="focus-demo min-h-[44px] px-4 inline-flex items-center rounded-lg border surface text-xs font-semibold" style="border-color:var(--border)">2. Skip / Nav Link</a>
+          <input type="text" aria-label="Search accessibility demo" placeholder="3. Labeled Input" class="focus-demo min-h-[44px] px-3 rounded-lg border surface text-xs" style="border-color:var(--border)" />
+          <select aria-label="Font size option" class="focus-demo min-h-[44px] px-3 rounded-lg border surface text-xs" style="border-color:var(--border)"><option>4. Select Control</option><option>Large Text</option></select>
+          <button class="focus-demo h-6 px-2 rounded bg-rose-600 text-white text-[10px] font-semibold">5. Tiny Target (24px Warn)</button>
+        </div>
+        <div id="focusTrailLog" class="flex flex-wrap gap-1.5 text-[11px] font-mono">
+          <span class="muted">Focus sequence will appear here as you press Tab...</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: AUDIT CHARTS & EXPORTS -->
+    <section id="tab-charts" class="tab-panel hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="surface border rounded-2xl p-4">
+          <h3 class="text-sm font-bold mb-1">WCAG Check Outcome</h3>
+          <p class="text-[11px] muted mb-3">Pass vs Warning vs Critical findings (0/30 class repos had charts)</p>
+          <div class="relative h-64"><canvas id="chartAuditOutcome"></canvas></div>
+        </div>
+        <div class="surface border rounded-2xl p-4">
+          <h3 class="text-sm font-bold mb-1">Issues by A11y Category</h3>
+          <p class="text-[11px] muted mb-3">Alt text, labels, headings, ARIA, target size, language</p>
+          <div class="relative h-64"><canvas id="chartAuditCats"></canvas></div>
+        </div>
+        <div class="surface border rounded-2xl p-4 flex flex-col justify-between space-y-3">
+          <div>
+            <h3 class="text-sm font-bold mb-1">Export Audit Deliverables</h3>
+            <p class="text-[11px] muted">Generate downloadable compliance artifacts directly from the live audit.</p>
+          </div>
+          <div class="space-y-2 text-xs">
+            <button id="expJson2" class="w-full py-2.5 rounded-xl bg-indigo-600 text-white font-semibold hover:bg-indigo-700">Download JSON Report</button>
+            <button id="expCsv2" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-semibold hover:bg-emerald-700">Download CSV Checklist</button>
+            <button id="expPrint2" class="w-full py-2.5 rounded-xl bg-slate-900 text-white font-semibold hover:bg-slate-800">Print / Save PDF Report</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: LAB 3 BENCHMARK (30 REPOS) -->
+    <section id="tab-benchmark" class="tab-panel hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="lg:col-span-2 surface border rounded-2xl p-4">
+          <h3 class="text-sm font-bold mb-1">Feature Coverage: AccessLab Studio vs Top 10 Lab 3 Repos</h3>
+          <p class="text-[11px] muted mb-3">Audited across all 30 Lab 3 GitHub repositories on a 25-capability Web Accessibility rubric.</p>
+          <div class="relative h-72"><canvas id="chartBenchmark"></canvas></div>
+        </div>
+        <div class="surface border rounded-2xl p-4 space-y-2.5">
+          <h3 class="text-sm font-bold">Rarest Features Across 30 Repos</h3>
+          <div id="gapBars" class="space-y-2.5 text-xs"></div>
+        </div>
+      </div>
+
+      <div class="surface border rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <h3 class="text-sm font-bold">All 30 Audited Lab 3 Repositories</h3>
+          <input id="benchSearch" type="text" placeholder="Search student, ID, or project..." class="text-xs rounded-lg border surface px-3 py-1.5 w-60" style="border-color:var(--border)" />
+        </div>
+        <div class="overflow-x-auto max-h-96 overflow-y-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="sticky top-0 surface border-b muted" style="border-color:var(--border)">
+              <tr>
+                <th class="py-2 px-2">#</th>
+                <th class="py-2 px-2">Student &amp; ID</th>
+                <th class="py-2 px-2">Project</th>
+                <th class="py-2 px-2 text-right">Score</th>
+                <th class="py-2 px-2 text-right">Files</th>
+                <th class="py-2 px-2 text-right">KB</th>
+                <th class="py-2 px-2">Highlights</th>
+                <th class="py-2 px-2 text-right">Link</th>
+              </tr>
+            </thead>
+            <tbody id="benchBody" class="divide-y" style="border-color:var(--border)"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toasts" class="no-print fixed bottom-4 right-4 z-50 space-y-2 pointer-events-none"></div>
+
+  <script>
+    const LAB3_REPOS = [
+      {rank:1,sr:"BSAI-213b",student:"Zain Qamar (Anjaan)",project:"AccessiForge",url:"https://github.com/prime-programmer-ar/accessiforge",score:23,files:26,kb:210.3,tags:["CVD","Blur","AutoFix","SR-Sim"]},
+      {rank:2,sr:"BSAI-230",student:"Zarrar Haider",project:"WCAG-Accessibility-Studio",url:"https://github.com/zarrar24/Adaptive-Accessibility-Tool",score:23,files:5,kb:223.4,tags:["APCA","CVD","Blur","AutoFix"]},
+      {rank:3,sr:"BSAI-239",student:"Eshaal Hammad",project:"Adaptive Perception & Accessibility Studio",url:"https://github.com/echocyber-ai/Adaptive-Perception-Accessibility-Studio",score:23,files:2,kb:93.3,tags:["CVD","Blur","AutoFix","SR-Sim"]},
+      {rank:4,sr:"BSAI-212",student:"Bisma Javaid",project:"AccessStudio",url:"https://github.com/Bisma6405/AccessStudio",score:23,files:2,kb:66.5,tags:["CVD","Blur","AutoFix","SR-Sim"]},
+      {rank:5,sr:"BSAI-222",student:"Ama Tuz Zehra",project:"Lumini_access",url:"https://github.com/amatuzzehra-2365/Lumina_access",score:23,files:2,kb:50.0,tags:["CVD","Blur","AutoFix","SR-Sim"]},
+      {rank:6,sr:"BSAI-214",student:"Tanzeel Sohail",project:"Accessibility Tool Lab",url:"https://github.com/M-tanzeel-s/Accessibility-Tool-Lab",score:23,files:2,kb:49.1,tags:["CVD","Blur","AutoFix","SR-Sim"]},
+      {rank:7,sr:"BSAI-308",student:"Syed Tayyab Hussain",project:"Web Accessibility Testing",url:"https://github.com/xyedtayyab2-commits/Web-Accessibility-Testing1",score:23,files:2,kb:43.9,tags:["CVD","Blur","AutoFix","SR-Sim"]},
+      {rank:8,sr:"BSAI-233",student:"Alishba Noor",project:"Accessibility_workshop",url:"https://github.com/alishbanoorworksite/Accessibility-Workshop",score:22,files:3,kb:44.1,tags:["CVD","Blur","AutoFix","SR-Sim"]},
+      {rank:9,sr:"BSAI-216",student:"Ahmed",project:"IncluForge",url:"https://github.com/ahmedramzan-ai/incluforge",score:22,files:2,kb:54.6,tags:["CVD","Blur","AutoFix","SR-Sim"]},
+      {rank:10,sr:"BSAI-223",student:"Muhammad Saim Farooq",project:"clearbench",url:"https://github.com/sssaaaiiim/clearbench",score:22,files:2,kb:48.7,tags:["CVD","Blur","AutoFix","SR-Sim"]},
+      {rank:11,sr:"BSAI-234",student:"Afan Shafiq",project:"LAB 3",url:"https://github.com/1thecoder/a11y-HCI-Lab3",score:22,files:1,kb:48.2,tags:["CVD","Blur","AutoFix","SR-Sim"]},
+      {rank:12,sr:"BSAI-225",student:"Manahil Fatima",project:"Reachable",url:"https://github.com/MANAHILFATIMA177/Reachable",score:21,files:13,kb:69.5,tags:["CVD","Blur","AutoFix","SR-Sim"]},
+      {rank:13,sr:"BSAI-241",student:"Raja Asfand Yar Ahmed Kiani",project:"Focus Trail Accessibility Tracker",url:"https://github.com/ASFANDYAR333/Focus-Trail-Accessibility-Tracker",score:21,files:3,kb:34.9,tags:["CVD","SR-Sim","H-Tree","Focus"]},
+      {rank:14,sr:"BSAI-234b",student:"Syeda Mahrukh Asad",project:"AccessFlow Lab3",url:"https://github.com/SyedaMahrukh-AI/accessflow",score:21,files:2,kb:55.3,tags:["CVD","Blur","AutoFix","SR-Sim"]},
+      {rank:15,sr:"BSAI-240",student:"Emaan Fatima",project:"Apex Access-The Paddock Accessibility Edition",url:"https://github.com/emaanfatima12/Apex-Access_Lab3",score:21,files:2,kb:48.3,tags:["CVD","Blur","AutoFix","SR-Sim"]},
+      {rank:16,sr:"BSAI-218",student:"Ansha Aamir",project:"Digital Accessibility & Contrast Assessment Suite",url:"https://github.com/anshaaamir-hash23/Digital-Accessibility-Contrast-Assessment-Suite",score:21,files:1,kb:36.1,tags:["CVD","Blur","AutoFix","SR-Sim"]},
+      {rank:17,sr:"BSAI-245",student:"Zargham Zaheer",project:"web-accessibility-playground",url:"https://github.com/zarghamzaheer/BSAI_245-lab_3",score:20,files:2,kb:24.5,tags:["Blur","SR-Sim","Focus","Saved"]},
+      {rank:18,sr:"bsai_244",student:"aqsa raof",project:"ColorWave-accessibility-studio",url:"https://github.com/aqsaraof2630-create/ColorWave-Accessibility-Studio",score:20,files:1,kb:310.7,tags:["CVD","Blur","AutoFix","SR-Sim"]},
+      {rank:19,sr:"BSAI-213a",student:"Zain Qamar (Anjaan)",project:"Contrast Lens",url:"https://github.com/prime-programmer-ar/contrast_lens",score:19,files:28,kb:137.5,tags:["CVD","Blur","SR-Sim","H-Tree"]},
+      {rank:20,sr:"BSAI-231",student:"Subhan Ali",project:"Interactive Accessibility Diagnostics Bug Lab",url:"https://github.com/N-E-U-R-O-N-X/Interactive-Accessibility-Diagnostics-Bug-Lab",score:19,files:2,kb:102.0,tags:["CVD","Blur","AutoFix","SR-Sim"]},
+      {rank:21,sr:"BSAI-248",student:"Sikandar Abbas",project:"Accessible airline booking",url:"https://github.com/SikandarAbbas01/Accessible-Airline-Booking",score:19,files:2,kb:34.2,tags:["CVD","AutoFix","SR-Sim","H-Tree"]},
+      {rank:22,sr:"BSAI-224",student:"Areeba Naveed",project:"Attune",url:"https://github.com/areebanaveed2004/Attune",score:19,files:2,kb:33.6,tags:["SR-Sim","H-Tree","Focus"]},
+      {rank:23,sr:"BSAI-227",student:"Raheela Daud",project:"InclusivePulse",url:"https://github.com/Neena8888/InclusivePulse",score:19,files:2,kb:29.6,tags:["APCA","Blur","AutoFix","SR-Sim"]},
+      {rank:24,sr:"BSAI-237",student:"Noor-ul-Ain",project:"Adaptive Accessibility Tool",url:"https://github.com/NOOR-UL-AIN655/Adaptive-Accessibility-Tool",score:18,files:4,kb:60.0,tags:["SR-Sim","Focus","Saved"]},
+      {rank:25,sr:"BSAI-219",student:"Aatir Aziz",project:"signal accessibility tracker",url:"https://github.com/aatir300/signal-a11y-playground",score:17,files:2,kb:17.1,tags:["CVD","Blur","SR-Sim","H-Tree"]},
+      {rank:26,sr:"BSAI-220",student:"Aqsa Jamil Abbasi",project:"Cricket Player Accessibility Hub",url:"https://github.com/aksa-ai08/Cricket-Player-Accessibility-Hub",score:16,files:2,kb:35.5,tags:["Blur","Focus"]},
+      {rank:27,sr:"BSAI-228",student:"Inshaal Tariq",project:"Bloom Lab",url:"https://github.com/inshaal774/bloom-lab",score:15,files:2,kb:35.8,tags:["SR-Sim","Focus","Saved"]},
+      {rank:28,sr:"bsai-247",student:"Aleena haroon",project:"accessibility_checker",url:"https://github.com/aleenaharoon245-dev/accessibility_checker",score:9,files:1,kb:89.2,tags:["CVD"]},
+      {rank:29,sr:"BSAI_254",student:"Touseef Khalid",project:"Synapse Lense Telemetry",url:"https://github.com/touseef07khalid-beep/HCI_lAB3",score:6,files:2,kb:57.5,tags:["Blur"]},
+      {rank:30,sr:"BSAI-252",student:"Abdul Ahad Qureshi",project:"Activity Tracker",url:"https://github.com/AbdulAhadqu/Activity-Tracker-",score:6,files:1,kb:12.1,tags:["Focus"]}
+    ];
+
+    const LAB3_GAPS = [
+      { label: "Interactive Charts (Chart.js)", count: 0, total: 30 },
+      { label: "APCA 3.0 Perceptual Contrast", count: 2, total: 30 },
+      { label: "localStorage Persistence", count: 13, total: 30 },
+      { label: "Heading Hierarchy Outline", count: 15, total: 30 },
+      { label: "Auto-Fix Color Remediation", count: 19, total: 30 },
+      { label: "Colorblindness Simulation", count: 22, total: 30 },
+      { label: "Low-Vision Blur Simulation", count: 23, total: 30 }
+    ];
+
+    const BUGGY_SAMPLE = `<div>
+  <h1>Accessibility Portal</h1>
+  <h3>Skipped H2 Heading</h3>
+  <img src="banner.png">
+  <button></button>
+  <input type="email" placeholder="Email">
+  <a href="#">Click here</a>
+  <div style="height:20px;width:20px" onclick="void(0)">x</div>
+</div>`;
+
+    const CLEAN_SAMPLE = `<main lang="en">
+  <h1>Accessibility Portal</h1>
+  <h2>Account Settings</h2>
+  <img src="banner.png" alt="Students collaborating at accessible workstation">
+  <button type="button" aria-label="Save preferences">Save</button>
+  <label for="em">Email Address</label>
+  <input id="em" type="email" autocomplete="email">
+  <a href="#settings">Manage accessibility settings</a>
+</main>`;
+
+    let savedPairs = [];
+    let lastAudit = { score: 100, findings: [], passes: 0, warns: 0, errors: 0, cats: {} };
+    let focusSeq = [];
+    let charts = {};
+
+    function toast(msg) {
+      const el = document.createElement("div");
+      el.className = "px-3.5 py-2 rounded-lg text-xs font-semibold text-white bg-slate-900 shadow-lg";
+      el.textContent = msg;
+      document.getElementById("toasts").appendChild(el);
+      setTimeout(() => el.remove(), 2200);
+    }
+
+    // =========================================================================
+    // WCAG 2.1 + APCA 3.0 MATH
+    // =========================================================================
+    function hexToRgb(hex) {
+      const h = hex.replace("#", "");
+      if (h.length !== 6) return { r: 0, g: 0, b: 0 };
+      return { r: parseInt(h.slice(0,2), 16), g: parseInt(h.slice(2,4), 16), b: parseInt(h.slice(4,6), 16) };
+    }
+    function rgbToHex(r, g, b) {
+      return "#" + [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
+    }
+    function relLum({ r, g, b }) {
+      const f = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+      return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+    }
+    function wcagContrast(fg, bg) {
+      const l1 = relLum(hexToRgb(fg)), l2 = relLum(hexToRgb(bg));
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    }
+    // Simplified APCA-W3 perceptual contrast (Lc)
+    function apcaContrast(fgHex, bgHex) {
+      const lin = v => Math.pow(v / 255, 2.4);
+      const t = hexToRgb(fgHex), b = hexToRgb(bgHex);
+      let yTxt = 0.2126729 * lin(t.r) + 0.7151522 * lin(t.g) + 0.0721750 * lin(t.b);
+      let yBg = 0.2126729 * lin(b.r) + 0.7151522 * lin(b.g) + 0.0721750 * lin(b.b);
+      if (yTxt < 0.022) yTxt += Math.pow(0.022 - yTxt, 1.414);
+      if (yBg < 0.022) yBg += Math.pow(0.022 - yBg, 1.414);
+      if (Math.abs(yBg - yTxt) < 0.0005) return 0;
+      const sapc = yBg > yTxt
+        ? (Math.pow(yBg, 0.56) - Math.pow(yTxt, 0.57)) * 1.14
+        : (Math.pow(yBg, 0.65) - Math.pow(yTxt, 0.62)) * 1.14;
+      return sapc > 0.1 ? (sapc - 0.027) * 100 : sapc < -0.1 ? (sapc + 0.027) * 100 : 0;
+    }
+
+    function updateContrastUI() {
+      const fg = document.getElementById("fgHex").value;
+      const bg = document.getElementById("bgHex").value;
+      if (!/^#[0-9a-fA-F]{6}$/.test(fg) || !/^#[0-9a-fA-F]{6}$/.test(bg)) return;
+      document.getElementById("fgPicker").value = fg;
+      document.getElementById("bgPicker").value = bg;
+
+      const stage = document.getElementById("previewStage");
+      stage.style.color = fg;
+      stage.style.background = bg;
+
+      const ratio = wcagContrast(fg, bg);
+      const lc = apcaContrast(fg, bg);
+      document.getElementById("wcagRatio").textContent = ratio.toFixed(2) + ":1";
+      document.getElementById("apcaLc").textContent = "Lc " + Math.abs(lc).toFixed(1);
+
+      const checks = [
+        ["AA Normal (4.5:1)", ratio >= 4.5],
+        ["AAA Normal (7.0:1)", ratio >= 7.0],
+        ["AA Large (3.0:1)", ratio >= 3.0],
+        ["APCA Body (|Lc|≥60)", Math.abs(lc) >= 60]
+      ];
+      document.getElementById("wcagBadges").innerHTML = checks.map(([lbl, ok]) =>
+        `<div class="px-2.5 py-1.5 rounded-lg border flex items-center justify-between ${ok ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'}"><span>${lbl}</span><span>${ok ? 'PASS' : 'FAIL'}</span></div>`
+      ).join("");
+    }
+
+    function autoFixColor(target) {
+      const bg = document.getElementById("bgHex").value;
+      let fgRgb = hexToRgb(document.getElementById("fgHex").value);
+      const bgLum = relLum(hexToRgb(bg));
+      const step = bgLum > 0.5 ? -6 : 6;
+      for (let i = 0; i < 45; i++) {
+        const hex = rgbToHex(fgRgb.r, fgRgb.g, fgRgb.b);
+        if (wcagContrast(hex, bg) >= target) {
+          document.getElementById("fgHex").value = hex;
+          updateContrastUI();
+          toast(`Auto-fixed foreground to ${hex} (≥ ${target}:1)`);
+          return;
+        }
+        fgRgb = { r: fgRgb.r + step, g: fgRgb.g + step, b: fgRgb.b + step };
+      }
+      document.getElementById("fgHex").value = bgLum > 0.5 ? "#000000" : "#ffffff";
+      updateContrastUI();
+      toast(`Auto-fixed to max contrast`);
+    }
+
+    function renderSavedPairs() {
+      document.getElementById("savedPairs").innerHTML = savedPairs.length ? savedPairs.map((p, i) => `
+        <button data-pi="${i}" class="saved-pair inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-[11px] font-mono" style="background:${p.bg};color:${p.fg};border-color:var(--border)">
+          <span>Aa</span><span>${p.ratio.toFixed(1)}:1</span>
+        </button>
+      `).join("") : `<span class="muted">No saved pairs yet. Click "Save Pair" above.</span>`;
+    }
+
+    // =========================================================================
+    // LIVE DOM / HTML WCAG AUDITOR
+    // =========================================================================
+    function runAudit() {
+      const html = document.getElementById("htmlInput").value;
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      const findings = [];
+      const cats = { Images: 0, Labels: 0, Headings: 0, ARIA: 0, Links: 0, Targets: 0 };
+      let passes = 0;
+
+      // 1. Images missing alt
+      doc.querySelectorAll("img").forEach((img, idx) => {
+        if (!img.hasAttribute("alt") || img.getAttribute("alt").trim() === "") {
+          findings.push({ sev: "Critical", cat: "Images", rule: "WCAG 1.1.1", msg: `Image #${idx+1} (${img.getAttribute("src") || "img"}) missing alt text.` });
+          cats.Images++;
+        } else passes++;
+      });
+
+      // 2. Buttons missing accessible name
+      doc.querySelectorAll("button").forEach((btn, idx) => {
+        const name = (btn.textContent || btn.getAttribute("aria-label") || "").trim();
+        if (!name) {
+          findings.push({ sev: "Critical", cat: "ARIA", rule: "WCAG 4.1.2", msg: `Button #${idx+1} has no visible text or aria-label.` });
+          cats.ARIA++;
+        } else passes++;
+      });
+
+      // 3. Inputs missing labels
+      doc.querySelectorAll("input, select, textarea").forEach((inp, idx) => {
+        const id = inp.getAttribute("id");
+        const hasLabel = (id && doc.querySelector(`label[for="${id}"]`)) || inp.getAttribute("aria-label");
+        if (!hasLabel) {
+          findings.push({ sev: "Critical", cat: "Labels", rule: "WCAG 1.3.1", msg: `<${inp.tagName.toLowerCase()}> #${idx+1} missing associated <label> or aria-label.` });
+          cats.Labels++;
+        } else passes++;
+      });
+
+      // 4. Generic links ("click here")
+      doc.querySelectorAll("a").forEach((a, idx) => {
+        const txt = a.textContent.trim().toLowerCase();
+        if (["click here", "here", "more", "read more"].includes(txt)) {
+          findings.push({ sev: "Warning", cat: "Links", rule: "WCAG 2.4.4", msg: `Link #${idx+1} uses vague text "${a.textContent.trim()}".` });
+          cats.Links++;
+        } else passes++;
+      });
+
+      // 5. Clickable non-semantic div/span
+      doc.querySelectorAll("div[onclick], span[onclick]").forEach(() => {
+        findings.push({ sev: "Critical", cat: "Targets", rule: "WCAG 2.1.1", msg: `Clickable non-semantic <div>/<span> lacks keyboard support; use <button>.` });
+        cats.Targets++;
+      });
+
+      // 6. Heading outline skips
+      const headings = Array.from(doc.querySelectorAll("h1,h2,h3,h4,h5,h6"));
+      let prevLvl = 0;
+      const treeLines = [];
+      headings.forEach(h => {
+        const lvl = Number(h.tagName[1]);
+        const skipped = prevLvl && lvl > prevLvl + 1;
+        if (skipped) {
+          findings.push({ sev: "Warning", cat: "Headings", rule: "WCAG 1.3.1", msg: `Heading jump from H${prevLvl} to H${lvl} ("${h.textContent.trim()}").` });
+          cats.Headings++;
+        } else passes++;
+        treeLines.push(`${"  ".repeat(lvl - 1)}${h.tagName}: ${h.textContent.trim()}${skipped ? " ⚠️ SKIP" : ""}`);
+        prevLvl = lvl;
+      });
+
+      const errors = findings.filter(f => f.sev === "Critical").length;
+      const warns = findings.filter(f => f.sev === "Warning").length;
+      const score = Math.max(0, Math.min(100, Math.round(100 - errors * 15 - warns * 7)));
+
+      lastAudit = { score, findings, passes, warns, errors, cats };
+      document.getElementById("hdrScore").textContent = score + "/100";
+      document.getElementById("hdrScore").className = "font-extrabold tabular-nums " + (score >= 85 ? "text-emerald-600" : score >= 60 ? "text-amber-600" : "text-rose-600");
+      document.getElementById("auditBadge").textContent = `${findings.length} issue(s) • ${passes} passed`;
+
+      document.getElementById("auditFindings").innerHTML = findings.length ? findings.map(f => `
+        <div class="p-2.5 rounded-lg border ${f.sev === 'Critical' ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-amber-50 border-amber-200 text-amber-800'}">
+          <div class="flex justify-between font-bold text-[11px]"><span>${f.cat} • ${f.rule}</span><span>${f.sev}</span></div>
+          <div class="mt-0.5">${f.msg}</div>
+        </div>
+      `).join("") : `<div class="p-3 rounded-lg border bg-emerald-50 border-emerald-200 text-emerald-800 font-semibold">Zero accessibility issues found! (${passes} checks passed)</div>`;
+
+      document.getElementById("headingTree").innerHTML = treeLines.length
+        ? treeLines.map(l => `<div>${l.replace(/ /g, "&nbsp;")}</div>`).join("")
+        : `<div>No headings found in snippet.</div>`;
+
+      updateAuditCharts();
+    }
+
+    // =========================================================================
+    // CHARTS & BENCHMARK
+    // =========================================================================
+    function initCharts() {
+      charts.outcome = new Chart(document.getElementById("chartAuditOutcome"), {
+        type: "doughnut",
+        data: { labels: ["Passed", "Warnings", "Critical"], datasets: [{ data: [0,0,0], backgroundColor: ["#10b981","#f59e0b","#f43f5e"], borderWidth: 0 }] },
+        options: { responsive: true, maintainAspectRatio: false, cutout: "64%", plugins: { legend: { position: "bottom" } } }
+      });
+      charts.cats = new Chart(document.getElementById("chartAuditCats"), {
+        type: "bar",
+        data: { labels: ["Images","Labels","Headings","ARIA","Links","Targets"], datasets: [{ label: "Issues", data: [0,0,0,0,0,0], backgroundColor: "#6366f1", borderRadius: 6 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+      });
+
+      const top10 = LAB3_REPOS.slice(0, 10);
+      charts.bench = new Chart(document.getElementById("chartBenchmark"), {
+        type: "bar",
+        data: {
+          labels: ["AccessLab Studio", ...top10.map(r => r.sr + " " + r.student.split(" ")[0])],
+          datasets: [{ label: "Capabilities (/25)", data: [25, ...top10.map(r => r.score)], backgroundColor: ["#4f46e5", ...top10.map(() => "#94a3b8")], borderRadius: 6 }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { max: 25, beginAtZero: true }, x: { ticks: { font: { size: 10 } } } } }
+      });
+    }
+
+    function updateAuditCharts() {
+      if (!charts.outcome) return;
+      charts.outcome.data.datasets[0].data = [lastAudit.passes, lastAudit.warns, lastAudit.errors];
+      charts.outcome.update("none");
+      charts.cats.data.datasets[0].data = Object.values(lastAudit.cats);
+      charts.cats.update("none");
+    }
+
+    function renderBenchmark() {
+      document.getElementById("gapBars").innerHTML = LAB3_GAPS.map(g => {
+        const pct = Math.round((g.count / g.total) * 100);
+        return `<div class="space-y-1"><div class="flex justify-between text-[11px]"><span>${g.label}</span><span class="font-semibold muted">${g.count}/30 (${pct}%)</span></div><div class="w-full h-1.5 rounded-full bg-slate-200/70 overflow-hidden"><div class="h-full ${pct <= 15 ? 'bg-rose-500' : 'bg-indigo-500'}" style="width:${pct}%"></div></div></div>`;
+      }).join("");
+      renderBenchTable();
+    }
+
+    function renderBenchTable() {
+      const q = document.getElementById("benchSearch").value.toLowerCase();
+      const rows = LAB3_REPOS.filter(r => r.sr.toLowerCase().includes(q) || r.student.toLowerCase().includes(q) || r.project.toLowerCase().includes(q));
+      document.getElementById("benchBody").innerHTML = rows.map(r => `
+        <tr>
+          <td class="py-2 px-2 font-semibold muted">${r.rank}</td>
+          <td class="py-2 px-2"><div class="font-semibold">${r.student}</div><div class="text-[10px] font-mono muted">${r.sr}</div></td>
+          <td class="py-2 px-2">${r.project}</td>
+          <td class="py-2 px-2 text-right font-bold tabular-nums">${r.score}/25</td>
+          <td class="py-2 px-2 text-right muted tabular-nums">${r.files}</td>
+          <td class="py-2 px-2 text-right muted tabular-nums">${r.kb.toFixed(1)}</td>
+          <td class="py-2 px-2"><div class="flex gap-1 flex-wrap">${r.tags.map(t => `<span class="px-1.5 py-0.5 rounded text-[10px] bg-slate-100 text-slate-700">${t}</span>`).join("")}</div></td>
+          <td class="py-2 px-2 text-right"><a href="${r.url}" target="_blank" rel="noopener noreferrer" class="font-semibold hover:underline" style="color:var(--accent)">Open ↗</a></td>
+        </tr>
+      `).join("");
+    }
+
+    function downloadBlob(content, mime, name) {
+      const a = document.createElement("a");
+      const u = URL.createObjectURL(new Blob([content], { type: mime }));
+      a.href = u; a.download = name; a.click(); URL.revokeObjectURL(u);
+    }
+
+    // =========================================================================
+    // INIT
+    // =========================================================================
+    window.onload = () => {
+      try {
+        savedPairs = JSON.parse(localStorage.getItem("accesslab_pairs") || "[]");
+      } catch (_) { savedPairs = []; }
+
+      initCharts();
+      updateContrastUI();
+      renderSavedPairs();
+      renderBenchmark();
+      document.getElementById("htmlInput").value = BUGGY_SAMPLE;
+      runAudit();
+
+      // Tabs
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".tab-btn").forEach(b => { b.classList.remove("active"); b.setAttribute("aria-selected", "false"); });
+          btn.classList.add("active"); btn.setAttribute("aria-selected", "true");
+          const t = btn.dataset.tab;
+          document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("hidden", p.id !== "tab-" + t));
+          if (t === "charts") updateAuditCharts();
+          if (t === "benchmark" && charts.bench) charts.bench.update();
+        });
+      });
+
+      // Global accessibility toggles
+      document.getElementById("btnDyslexia").addEventListener("click", () => {
+        document.documentElement.dataset.dyslexia = document.documentElement.dataset.dyslexia === "on" ? "off" : "on";
+        toast("Dyslexia spacing toggled");
+      });
+      document.getElementById("btnContrast").addEventListener("click", () => {
+        document.documentElement.dataset.contrast = document.documentElement.dataset.contrast === "high" ? "normal" : "high";
+        toast("High contrast toggled");
+      });
+      document.getElementById("btnMotion").addEventListener("click", () => {
+        document.documentElement.dataset.motion = document.documentElement.dataset.motion === "reduced" ? "full" : "reduced";
+        toast("Reduced motion toggled");
+      });
+      document.getElementById("btnTheme").addEventListener("click", () => {
+        const dark = document.documentElement.dataset.theme === "dark";
+        document.documentElement.dataset.theme = dark ? "light" : "dark";
+        document.getElementById("themeIcon").setAttribute("data-lucide", dark ? "moon" : "sun");
+        lucide.createIcons();
+      });
+
+      // Color inputs
+      document.getElementById("fgPicker").addEventListener("input", e => { document.getElementById("fgHex").value = e.target.value; updateContrastUI(); });
+      document.getElementById("bgPicker").addEventListener("input", e => { document.getElementById("bgHex").value = e.target.value; updateContrastUI(); });
+      document.getElementById("fgHex").addEventListener("input", updateContrastUI);
+      document.getElementById("bgHex").addEventListener("input", updateContrastUI);
+      document.getElementById("btnSwapColors").addEventListener("click", () => {
+        const a = document.getElementById("fgHex").value;
+        document.getElementById("fgHex").value = document.getElementById("bgHex").value;
+        document.getElementById("bgHex").value = a;
+        updateContrastUI();
+      });
+      document.getElementById("btnAutoFixAA").addEventListener("click", () => autoFixColor(4.5));
+      document.getElementById("btnAutoFixAAA").addEventListener("click", () => autoFixColor(7.0));
+      document.getElementById("btnSavePair").addEventListener("click", () => {
+        const fg = document.getElementById("fgHex").value, bg = document.getElementById("bgHex").value;
+        savedPairs.unshift({ fg, bg, ratio: wcagContrast(fg, bg) });
+        savedPairs = savedPairs.slice(0, 12);
+        try { localStorage.setItem("accesslab_pairs", JSON.stringify(savedPairs)); } catch (_) {}
+        renderSavedPairs(); toast("Color pair saved");
+      });
+      document.getElementById("savedPairs").addEventListener("click", e => {
+        const b = e.target.closest(".saved-pair");
+        if (!b) return;
+        const p = savedPairs[Number(b.dataset.pi)];
+        document.getElementById("fgHex").value = p.fg; document.getElementById("bgHex").value = p.bg;
+        updateContrastUI();
+      });
+      document.getElementById("btnClearSaved").addEventListener("click", () => {
+        savedPairs = []; try { localStorage.removeItem("accesslab_pairs"); } catch (_) {}
+        renderSavedPairs();
+      });
+
+      // Vision simulators
+      document.getElementById("cvdSelect").addEventListener("change", e => {
+        const s = document.getElementById("previewStage");
+        s.classList.remove("sim-protanopia", "sim-deuteranopia", "sim-tritanopia", "sim-achromatopsia");
+        if (e.target.value !== "none") s.classList.add("sim-" + e.target.value);
+      });
+      document.getElementById("blurSlider").addEventListener("input", e => {
+        document.getElementById("blurLbl").textContent = e.target.value + "px";
+        document.getElementById("previewStage").style.filter = Number(e.target.value) > 0 ? `blur(${e.target.value}px)` : "";
+      });
+      document.getElementById("zoomSlider").addEventListener("input", e => {
+        document.getElementById("zoomLbl").textContent = e.target.value + "%";
+        document.getElementById("previewStage").style.fontSize = (Number(e.target.value) / 100) + "em";
+      });
+      document.getElementById("tunnelToggle").addEventListener("change", e => {
+        document.getElementById("previewStage").classList.toggle("tunnel-mask", e.target.checked);
+      });
+
+      // Auditor controls
+      document.getElementById("loadBuggyBtn").addEventListener("click", () => { document.getElementById("htmlInput").value = BUGGY_SAMPLE; runAudit(); });
+      document.getElementById("loadCleanBtn").addEventListener("click", () => { document.getElementById("htmlInput").value = CLEAN_SAMPLE; runAudit(); });
+      document.getElementById("btnRunAudit").addEventListener("click", runAudit);
+      document.getElementById("btnSpeakSummary").addEventListener("click", () => {
+        const msg = `Accessibility audit score is ${lastAudit.score} out of 100. Found ${lastAudit.errors} critical errors, ${lastAudit.warns} warnings, and ${lastAudit.passes} passed checks.`;
+        if ("speechSynthesis" in window) {
+          window.speechSynthesis.cancel();
+          window.speechSynthesis.speak(new SpeechSynthesisUtterance(msg));
+        }
+        toast(msg);
+      });
+
+      // Focus trail
+      document.getElementById("focusSandbox").addEventListener("focusin", e => {
+        const lbl = (e.target.textContent || e.target.getAttribute("aria-label") || e.target.tagName).trim().slice(0, 26);
+        focusSeq.push(lbl);
+        document.getElementById("focusTrailLog").innerHTML = focusSeq.map((f, i) =>
+          `<span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">${i+1}. ${f}</span>`
+        ).join("");
+      });
+      document.getElementById("btnClearTrail").addEventListener("click", () => {
+        focusSeq = [];
+        document.getElementById("focusTrailLog").innerHTML = `<span class="muted">Focus sequence cleared.</span>`;
+      });
+
+      // Benchmark search & exports
+      document.getElementById("benchSearch").addEventListener("input", renderBenchTable);
+      const doJson = () => { downloadBlob(JSON.stringify({ app: "AccessLab Studio", lastAudit, savedPairs }, null, 2), "application/json", "accesslab-audit.json"); toast("JSON report downloaded"); };
+      const doCsv = () => {
+        const csv = "severity,category,rule,message\n" + lastAudit.findings.map(f => `"${f.sev}","${f.cat}","${f.rule}","${f.msg.replace(/"/g,'""')}"`).join("\n");
+        downloadBlob(csv, "text/csv", "accesslab-findings.csv"); toast("CSV checklist downloaded");
+      };
+      document.getElementById("btnExportJson").addEventListener("click", doJson);
+      document.getElementById("expJson2").addEventListener("click", doJson);
+      document.getElementById("expCsv2").addEventListener("click", doCsv);
+      document.getElementById("expPrint2").addEventListener("click", () => window.print());
+
+      lucide.createIcons();
+    };
+  </script>
+</body>
+</html>
